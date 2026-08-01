@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
+import EventMarkers from '../components/EventMarkers'
 import Legend from '../components/Legend'
 import MapCanvas from '../components/MapCanvas'
 import PlayerPath from '../components/PlayerPath'
 import { JOURNEY_COLORS } from '../constants/colors'
+import type { GameplayEventType } from '../constants/eventColors'
 import { getMapConfig } from '../constants/maps'
 import type { MatchData } from '../types/match'
 import { isInsideMinimap, worldToPixel } from '../utils/coordinateMapper'
+import {
+  countGameplayEvents,
+  getGameplayEvents,
+} from '../utils/gameplayEvents'
 import { getMovementEvents } from '../utils/playerJourney'
 
 /** Change this constant to view a different match. */
@@ -19,12 +25,21 @@ interface DebugStats {
   humanPlayers: number
   botPlayers: number
   totalPositionEvents: number
+  totalGameplayEvents: number
+  killCount: number
+  killedCount: number
+  botKillCount: number
+  botKilledCount: number
+  lootCount: number
+  stormDeathCount: number
   minWorldX: number
   maxWorldX: number
   minWorldZ: number
   maxWorldZ: number
   pointsInBounds: number
   pointsOutOfBounds: number
+  gameplayEventsInBounds: number
+  gameplayEventsOutOfBounds: number
 }
 
 export default function PlayerJourneyPage() {
@@ -43,9 +58,14 @@ export default function PlayerJourneyPage() {
       .catch((err: Error) => setError(err.message))
   }, [])
 
-  const { mapConfig, journeys, stats } = useMemo(() => {
+  const { mapConfig, journeys, gameplayMarkers, stats } = useMemo(() => {
     if (!match || match.players.length === 0) {
-      return { mapConfig: null, journeys: [], stats: null }
+      return {
+        mapConfig: null,
+        journeys: [],
+        gameplayMarkers: [],
+        stats: null,
+      }
     }
 
     const mapConfig = getMapConfig(match.map)
@@ -59,9 +79,24 @@ export default function PlayerJourneyPage() {
       })
       .filter((journey) => journey.points.length > 0)
 
-    const allEvents = match.players.flatMap(getMovementEvents)
-    const worldXs = allEvents.map((event) => event.x)
-    const worldZs = allEvents.map((event) => event.z)
+    const movementEvents = match.players.flatMap(getMovementEvents)
+    const allGameplayEvents = match.players.flatMap(getGameplayEvents)
+    const gameplayCounts = countGameplayEvents(allGameplayEvents)
+
+    const gameplayMarkers = match.players.flatMap((player) =>
+      getGameplayEvents(player).map((event, eventIndex) => {
+        const pixel = worldToPixel(event.x, event.z, mapConfig)
+        return {
+          id: `${player.userId}-${event.timestamp}-${eventIndex}-${event.event}`,
+          eventType: event.event as GameplayEventType,
+          pixelX: pixel.pixelX,
+          pixelY: pixel.pixelY,
+        }
+      }),
+    )
+
+    const worldXs = movementEvents.map((event) => event.x)
+    const worldZs = movementEvents.map((event) => event.z)
     const allPoints = journeys.flatMap((journey) => journey.points)
 
     let pointsInBounds = 0
@@ -74,6 +109,16 @@ export default function PlayerJourneyPage() {
       }
     }
 
+    let gameplayEventsInBounds = 0
+    let gameplayEventsOutOfBounds = 0
+    for (const marker of gameplayMarkers) {
+      if (isInsideMinimap(marker.pixelX, marker.pixelY)) {
+        gameplayEventsInBounds += 1
+      } else {
+        gameplayEventsOutOfBounds += 1
+      }
+    }
+
     const stats: DebugStats = {
       matchId: match.matchId,
       map: match.map,
@@ -81,16 +126,25 @@ export default function PlayerJourneyPage() {
       humanPlayers: match.players.filter((player) => player.type === 'human')
         .length,
       botPlayers: match.players.filter((player) => player.type === 'bot').length,
-      totalPositionEvents: allEvents.length,
+      totalPositionEvents: movementEvents.length,
+      totalGameplayEvents: gameplayCounts.total,
+      killCount: gameplayCounts.Kill,
+      killedCount: gameplayCounts.Killed,
+      botKillCount: gameplayCounts.BotKill,
+      botKilledCount: gameplayCounts.BotKilled,
+      lootCount: gameplayCounts.Loot,
+      stormDeathCount: gameplayCounts.KilledByStorm,
       minWorldX: Math.min(...worldXs),
       maxWorldX: Math.max(...worldXs),
       minWorldZ: Math.min(...worldZs),
       maxWorldZ: Math.max(...worldZs),
       pointsInBounds,
       pointsOutOfBounds,
+      gameplayEventsInBounds,
+      gameplayEventsOutOfBounds,
     }
 
-    return { mapConfig, journeys, stats }
+    return { mapConfig, journeys, gameplayMarkers, stats }
   }, [match])
 
   if (error) {
@@ -127,6 +181,7 @@ export default function PlayerJourneyPage() {
                 endColor={JOURNEY_COLORS.endMarker}
               />
             ))}
+            <EventMarkers markers={gameplayMarkers} />
           </MapCanvas>
         </div>
 
@@ -163,6 +218,34 @@ export default function PlayerJourneyPage() {
                 <dd>{stats.totalPositionEvents}</dd>
               </div>
               <div>
+                <dt className="text-slate-500">Total Gameplay Events</dt>
+                <dd>{stats.totalGameplayEvents}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Kill</dt>
+                <dd>{stats.killCount}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Killed</dt>
+                <dd>{stats.killedCount}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">BotKill</dt>
+                <dd>{stats.botKillCount}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">BotKilled</dt>
+                <dd>{stats.botKilledCount}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Loot</dt>
+                <dd>{stats.lootCount}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">Storm Deaths</dt>
+                <dd>{stats.stormDeathCount}</dd>
+              </div>
+              <div>
                 <dt className="text-slate-500">World X Range</dt>
                 <dd>
                   {stats.minWorldX.toFixed(2)} → {stats.maxWorldX.toFixed(2)}
@@ -187,15 +270,15 @@ export default function PlayerJourneyPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Points Out of Bounds</dt>
+                <dt className="text-slate-500">Gameplay Events In Bounds</dt>
                 <dd
                   className={
-                    stats.pointsOutOfBounds === 0
+                    stats.gameplayEventsOutOfBounds === 0
                       ? 'text-green-400'
-                      : 'text-red-400'
+                      : 'text-amber-400'
                   }
                 >
-                  {stats.pointsOutOfBounds}
+                  {stats.gameplayEventsInBounds} / {stats.totalGameplayEvents}
                 </dd>
               </div>
             </dl>
