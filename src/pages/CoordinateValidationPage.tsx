@@ -1,3 +1,4 @@
+import { Circle } from 'react-konva'
 import { useEffect, useMemo, useState } from 'react'
 import MapCanvas from '../components/MapCanvas'
 import { getMapConfig } from '../constants/maps'
@@ -99,7 +100,17 @@ export default function CoordinateValidationPage() {
     <main className="flex min-h-screen flex-col bg-slate-950 p-6 text-slate-100">
       <div className="flex flex-1 flex-col gap-6 lg:flex-row">
         <div className="flex flex-1 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 p-4">
-          <MapCanvas minimapPath={mapConfig.minimapPath} points={points} />
+          <MapCanvas minimapPath={mapConfig.minimapPath}>
+            {points.map((point, index) => (
+              <Circle
+                key={index}
+                x={point.pixelX}
+                y={point.pixelY}
+                radius={4}
+                fill="#ef4444"
+              />
+            ))}
+          </MapCanvas>
         </div>
 
         <aside className="w-full shrink-0 rounded-lg border border-slate-800 bg-slate-900 p-4 lg:w-72">

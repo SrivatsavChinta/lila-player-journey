@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Circle, Image, Layer, Stage } from 'react-konva'
+import { Image, Layer, Stage } from 'react-konva'
 import { MINIMAP_SIZE } from '../constants/maps'
-import type { PixelCoordinate } from '../utils/coordinateMapper'
 
 interface MapCanvasProps {
   minimapPath: string
-  points: PixelCoordinate[]
+  children?: React.ReactNode
 }
 
-export default function MapCanvas({ minimapPath, points }: MapCanvasProps) {
+export default function MapCanvas({ minimapPath, children }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [image, setImage] = useState<HTMLImageElement | null>(null)
   const [stageSize, setStageSize] = useState(MINIMAP_SIZE)
@@ -51,15 +50,7 @@ export default function MapCanvas({ minimapPath, points }: MapCanvasProps) {
               height={MINIMAP_SIZE}
             />
           )}
-          {points.map((point, index) => (
-            <Circle
-              key={index}
-              x={point.pixelX}
-              y={point.pixelY}
-              radius={4}
-              fill="#ef4444"
-            />
-          ))}
+          {children}
         </Layer>
       </Stage>
     </div>
