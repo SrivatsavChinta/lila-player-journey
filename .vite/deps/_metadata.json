@@ -2,30 +2,39 @@
   "hash": "b8efe9b9",
   "configHash": "0ddafc5c",
   "lockfileHash": "9e5b4cd8",
-  "browserHash": "4ad2f907",
+  "browserHash": "4061575b",
   "optimized": {
     "react/jsx-dev-runtime": {
       "src": "../../node_modules/react/jsx-dev-runtime.js",
       "file": "react_jsx-dev-runtime.js",
-      "fileHash": "860b9209",
+      "fileHash": "661be17d",
       "needsInterop": true
     },
     "react": {
       "src": "../../node_modules/react/index.js",
       "file": "react.js",
-      "fileHash": "a6b6380c",
+      "fileHash": "1c8bb496",
       "needsInterop": true
     },
     "react-dom/client": {
       "src": "../../node_modules/react-dom/client.js",
       "file": "react-dom_client.js",
-      "fileHash": "15c56394",
+      "fileHash": "d896dca7",
       "needsInterop": true
+    },
+    "react-konva": {
+      "src": "../../node_modules/react-konva/es/ReactKonva.js",
+      "file": "react-konva.js",
+      "fileHash": "b76513ff",
+      "needsInterop": false
     }
   },
   "chunks": {
-    "chunk-V2DTN2PE": {
-      "file": "chunk-V2DTN2PE.js"
+    "chunk-GUDXHQLK": {
+      "file": "chunk-GUDXHQLK.js"
+    },
+    "chunk-NNGAZOQO": {
+      "file": "chunk-NNGAZOQO.js"
     }
   }
 }
