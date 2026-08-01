@@ -1,0 +1,20 @@
+[
+  {
+    "mapId": "AmbroseValley",
+    "totalMatches": 566,
+    "totalPlayerFiles": 837,
+    "totalEvents": 61013
+  },
+  {
+    "mapId": "GrandRift",
+    "totalMatches": 59,
+    "totalPlayerFiles": 111,
+    "totalEvents": 6853
+  },
+  {
+    "mapId": "Lockdown",
+    "totalMatches": 171,
+    "totalPlayerFiles": 295,
+    "totalEvents": 21238
+  }
+]
