@@ -1,4 +1,4 @@
 import {
   require_react
-} from "./chunk-V2DTN2PE.js";
+} from "./chunk-NNGAZOQO.js";
 export default require_react();
