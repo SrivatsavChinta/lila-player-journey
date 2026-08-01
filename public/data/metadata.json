@@ -1,0 +1,24 @@
+{
+  "totalDays": 5,
+  "totalFiles": 1243,
+  "totalMatches": 796,
+  "totalPlayers": 339,
+  "humanPlayers": 245,
+  "botPlayers": 94,
+  "maps": [
+    "AmbroseValley",
+    "GrandRift",
+    "Lockdown"
+  ],
+  "uniqueEventTypes": [
+    "BotKill",
+    "BotKilled",
+    "BotPosition",
+    "Kill",
+    "Killed",
+    "KilledByStorm",
+    "Loot",
+    "Position"
+  ],
+  "generatedAt": "2026-08-01T12:31:25.410443+00:00"
+}
