@@ -1,7 +1,7 @@
-import CoordinateValidationPage from './pages/CoordinateValidationPage'
+import PlayerJourneyPage from './pages/PlayerJourneyPage'
 
 function App() {
-  return <CoordinateValidationPage />
+  return <PlayerJourneyPage />
 }
 
 export default App
