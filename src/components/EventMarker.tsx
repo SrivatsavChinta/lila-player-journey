@@ -1,96 +1,97 @@
 import { Circle, Group, Line } from 'react-konva'
+import type { GameplayEventType } from '../constants/eventColors'
 import {
-  EVENT_COLORS,
-  type GameplayEventType,
-} from '../constants/eventColors'
+  EVENT_ICON_STROKE_WIDTH,
+  getEventIconDefinition,
+  getEventIconPrimitives,
+  MAP_EVENT_ICON_HALF_SIZE,
+  OUTLINE_COLOR,
+} from '../constants/eventIcons'
 
 interface EventMarkerProps {
   eventType: GameplayEventType
   x: number
   y: number
+  selected?: boolean
+  onClick?: () => void
 }
 
-const STROKE_WIDTH = 2
-const SIZE = 6
+const HIT_RADIUS = 10
 
-export default function EventMarker({ eventType, x, y }: EventMarkerProps) {
-  const color = EVENT_COLORS[eventType]
+function renderMapIcon(eventType: GameplayEventType, halfSize: number) {
+  const definition = getEventIconDefinition(eventType)
+  if (!definition) {
+    return null
+  }
+
+  const { color, filled, strokeOutline } = definition
+  const strokeWidth = EVENT_ICON_STROKE_WIDTH
+  const primitives = getEventIconPrimitives(definition, halfSize)
+
+  return primitives.map((primitive, index) => {
+    if (primitive.kind === 'line') {
+      return (
+        <Line
+          key={index}
+          points={[primitive.x1, primitive.y1, primitive.x2, primitive.y2]}
+          stroke={color}
+          strokeWidth={strokeWidth}
+        />
+      )
+    }
+
+    if (primitive.kind === 'polygon') {
+      return (
+        <Line
+          key={index}
+          points={primitive.points}
+          closed
+          fill={filled ? color : undefined}
+          stroke={strokeOutline ? OUTLINE_COLOR : color}
+          strokeWidth={strokeOutline ? 1 : strokeWidth}
+          opacity={filled ? 0.95 : 1}
+        />
+      )
+    }
+
+    return (
+      <Circle
+        key={index}
+        radius={primitive.radius}
+        fill={filled ? color : undefined}
+        stroke={strokeOutline ? OUTLINE_COLOR : color}
+        strokeWidth={strokeOutline ? 1 : strokeWidth}
+        opacity={filled ? 0.95 : 1}
+      />
+    )
+  })
+}
+
+export default function EventMarker({
+  eventType,
+  x,
+  y,
+  selected = false,
+  onClick,
+}: EventMarkerProps) {
+  const size = MAP_EVENT_ICON_HALF_SIZE
 
   return (
-    <Group x={x} y={y}>
-      {eventType === 'Kill' && (
-        <>
-          <Line
-            points={[-SIZE, 0, SIZE, 0]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-          <Line
-            points={[0, -SIZE, 0, SIZE]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-        </>
-      )}
+    <Group x={x} y={y} onClick={onClick} onTap={onClick}>
+      <Circle radius={HIT_RADIUS} fill="transparent" />
 
-      {eventType === 'Killed' && (
-        <>
-          <Line
-            points={[-SIZE, -SIZE, SIZE, SIZE]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-          <Line
-            points={[-SIZE, SIZE, SIZE, -SIZE]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-        </>
-      )}
+      <Circle radius={size + 1.5} fill="#0f172a" opacity={0.55} />
 
-      {eventType === 'BotKill' && (
-        <>
-          <Line
-            points={[-SIZE, 0, SIZE, 0]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-          <Line
-            points={[0, -SIZE, 0, SIZE]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-        </>
-      )}
-
-      {eventType === 'BotKilled' && (
-        <>
-          <Line
-            points={[-SIZE, -SIZE, SIZE, SIZE]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-          <Line
-            points={[-SIZE, SIZE, SIZE, -SIZE]}
-            stroke={color}
-            strokeWidth={STROKE_WIDTH}
-          />
-        </>
-      )}
-
-      {eventType === 'Loot' && (
-        <Line
-          points={[0, -SIZE, SIZE, 0, 0, SIZE, -SIZE, 0]}
-          closed
-          fill={color}
-          stroke={color}
-          strokeWidth={1}
+      {selected && (
+        <Circle
+          radius={size + 4}
+          stroke="#ffffff"
+          strokeWidth={1.5}
+          dash={[3, 2]}
         />
       )}
 
-      {eventType === 'KilledByStorm' && (
-        <Circle radius={SIZE - 1} fill={color} opacity={0.9} />
-      )}
+      {renderMapIcon(eventType, size)}
     </Group>
   )
 }

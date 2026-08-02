@@ -5,6 +5,13 @@ import {
   PLAYBACK_SPEEDS,
   type PlaybackSpeed,
 } from '../hooks/usePlayback'
+import EventTimelineMarkers from './EventTimelineMarkers'
+
+interface TimelineEventMarker {
+  id: string
+  eventType: string
+  playbackTimeMs: number
+}
 
 interface TimelineControlsProps {
   currentTime: number
@@ -14,6 +21,9 @@ interface TimelineControlsProps {
   onToggle: () => void
   onSeek: (time: number) => void
   onSpeedChange: (speed: PlaybackSpeed) => void
+  timelineEvents?: TimelineEventMarker[]
+  selectedEventId?: string | null
+  onTimelineEventClick?: (eventId: string) => void
 }
 
 export default function TimelineControls({
@@ -24,6 +34,9 @@ export default function TimelineControls({
   onToggle,
   onSeek,
   onSpeedChange,
+  timelineEvents = [],
+  selectedEventId = null,
+  onTimelineEventClick,
 }: TimelineControlsProps) {
   return (
     <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
@@ -38,6 +51,12 @@ export default function TimelineControls({
         </button>
 
         <div className="flex flex-1 flex-col gap-2">
+          <EventTimelineMarkers
+            events={timelineEvents}
+            duration={duration}
+            selectedEventId={selectedEventId}
+            onEventClick={(eventId) => onTimelineEventClick?.(eventId)}
+          />
           <input
             type="range"
             min={0}

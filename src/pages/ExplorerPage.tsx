@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import ControlPanel from '../components/ControlPanel'
+import EventDetailsPanel from '../components/EventDetailsPanel'
+import EventFilters from '../components/EventFilters'
+import EventListPanel from '../components/EventListPanel'
 import EventMarkers from '../components/EventMarkers'
 import HeatmapLayer from '../components/HeatmapLayer'
 import Legend from '../components/Legend'
 import MapCanvas from '../components/MapCanvas'
+import MatchSummary from '../components/MatchSummary'
 import PlayerPath from '../components/PlayerPath'
 import TimelineControls from '../components/TimelineControls'
 import { JOURNEY_COLORS } from '../constants/colors'
-import type { GameplayEventType } from '../constants/eventColors'
 import { useExplorerData } from '../hooks/useExplorerData'
 import { usePlayback } from '../hooks/usePlayback'
 import { getMapConfig } from '../constants/maps'
 import type { MatchData } from '../types/match'
+import type { MatchGameplayEvent } from '../types/eventAnalytics'
 import {
   DEFAULT_LAYER_VISIBILITY,
   type HeatmapScope,
@@ -19,28 +23,20 @@ import {
   type VisualizationMode,
 } from '../types/explorer'
 import { worldToPixel } from '../utils/coordinateMapper'
-import {
-  countGameplayEvents,
-  getGameplayEvents,
-} from '../utils/gameplayEvents'
 import { buildHeatmapGrid, collectHeatmapPoints } from '../utils/heatmap'
 import {
+  buildMatchSummary,
+  collectMatchGameplayEvents,
+  createDefaultEventTypeFilters,
+  filterEventsByType,
+  getEventTypesInMatch,
+} from '../utils/matchEventAnalytics'
+import {
   filterEventsForPlayback,
-  formatPlaybackTime,
   getMatchTimelineBounds,
   isEventVisibleAtTime,
 } from '../utils/matchTimeline'
 import { getMovementEvents } from '../utils/playerJourney'
-
-interface DebugStats {
-  selectedMap: string
-  selectedMatch: string
-  totalPlayers: number
-  humanPlayers: number
-  botPlayers: number
-  movementEvents: number
-  gameplayEvents: number
-}
 
 export default function ExplorerPage() {
   const { metadata, matchIndex, loading, error: dataError } = useExplorerData()
@@ -55,6 +51,10 @@ export default function ExplorerPage() {
   const [match, setMatch] = useState<MatchData | null>(null)
   const [matchError, setMatchError] = useState<string | null>(null)
   const [matchLoading, setMatchLoading] = useState(false)
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const [eventTypeFilters, setEventTypeFilters] = useState<
+    Record<string, boolean>
+  >({})
 
   const timelineBounds = useMemo(
     () => (match ? getMatchTimelineBounds(match) : { startMs: 0, endMs: 0, duration: 0 }),
@@ -128,6 +128,7 @@ export default function ExplorerPage() {
 
   useEffect(() => {
     reset()
+    setSelectedEventId(null)
   }, [selectedMatchId, selectedMap, reset])
 
   useEffect(() => {
@@ -153,26 +154,60 @@ export default function ExplorerPage() {
     [match],
   )
 
-  const stats = useMemo(() => {
-    if (!match || match.players.length === 0) {
-      return null
+  const matchEvents = useMemo(() => {
+    if (!match || !mapConfig || match.players.length === 0) {
+      return []
     }
 
-    const movementEvents = match.players.flatMap(getMovementEvents)
-    const allGameplayEvents = match.players.flatMap(getGameplayEvents)
-    const gameplayCounts = countGameplayEvents(allGameplayEvents)
+    return collectMatchGameplayEvents(
+      match,
+      mapConfig,
+      timelineBounds.startMs,
+    )
+  }, [match, mapConfig, timelineBounds.startMs])
 
-    return {
-      selectedMap,
-      selectedMatch: match.matchId,
-      totalPlayers: match.players.length,
-      humanPlayers: match.players.filter((player) => player.type === 'human')
-        .length,
-      botPlayers: match.players.filter((player) => player.type === 'bot').length,
-      movementEvents: movementEvents.length,
-      gameplayEvents: gameplayCounts.total,
-    } satisfies DebugStats
-  }, [match, selectedMap])
+  const presentEventTypes = useMemo(
+    () => getEventTypesInMatch(matchEvents),
+    [matchEvents],
+  )
+
+  useEffect(() => {
+    setEventTypeFilters(createDefaultEventTypeFilters(presentEventTypes))
+    setSelectedEventId(null)
+  }, [selectedMatchId, presentEventTypes.join('|')])
+
+  const matchSummary = useMemo(
+    () => (match ? buildMatchSummary(match) : null),
+    [match],
+  )
+
+  const filteredMatchEvents = useMemo(
+    () => filterEventsByType(matchEvents, eventTypeFilters),
+    [matchEvents, eventTypeFilters],
+  )
+
+  const selectedEvent = useMemo(
+    () => matchEvents.find((event) => event.id === selectedEventId) ?? null,
+    [matchEvents, selectedEventId],
+  )
+
+  const handleEventSelect = useCallback(
+    (event: MatchGameplayEvent) => {
+      setSelectedEventId(event.id)
+      seek(event.playbackTimeMs)
+    },
+    [seek],
+  )
+
+  const handleEventClickById = useCallback(
+    (eventId: string) => {
+      const event = matchEvents.find((item) => item.id === eventId)
+      if (event) {
+        handleEventSelect(event)
+      }
+    },
+    [matchEvents, handleEventSelect],
+  )
 
   const { journeys, gameplayMarkers } = useMemo(() => {
     if (
@@ -200,24 +235,26 @@ export default function ExplorerPage() {
       })
       .filter((journey) => journey.points.length > 0)
 
-    const gameplayMarkers = match.players.flatMap((player) =>
-      getGameplayEvents(player)
-        .filter((event) =>
-          isEventVisibleAtTime(event.timestamp, startMs, currentTime),
-        )
-        .map((event, eventIndex) => {
-          const pixel = worldToPixel(event.x, event.z, mapConfig)
-          return {
-            id: `${player.userId}-${event.timestamp}-${eventIndex}-${event.event}`,
-            eventType: event.event as GameplayEventType,
-            pixelX: pixel.pixelX,
-            pixelY: pixel.pixelY,
-          }
-        }),
-    )
+    const gameplayMarkers = filteredMatchEvents
+      .filter((event) =>
+        isEventVisibleAtTime(event.timestamp, startMs, currentTime),
+      )
+      .map((event) => ({
+        id: event.id,
+        eventType: event.eventType,
+        pixelX: event.pixelX,
+        pixelY: event.pixelY,
+      }))
 
     return { journeys, gameplayMarkers }
-  }, [match, mapConfig, timelineBounds, currentTime, visualizationMode])
+  }, [
+    match,
+    mapConfig,
+    timelineBounds,
+    currentTime,
+    visualizationMode,
+    filteredMatchEvents,
+  ])
 
   const heatmapGrid = useMemo(() => {
     if (
@@ -292,53 +329,29 @@ export default function ExplorerPage() {
             selectedHeatmapPlayerId={selectedHeatmapPlayerId}
             onSelectedHeatmapPlayerChange={setSelectedHeatmapPlayerId}
           />
-          <Legend />
-          {stats && (
-            <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
-              <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-400">
-                Debug Panel
-              </h2>
-              <dl className="space-y-3 text-sm">
-                <div>
-                  <dt className="text-slate-500">Selected Map</dt>
-                  <dd>{stats.selectedMap}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Selected Match</dt>
-                  <dd className="break-all font-mono text-xs">
-                    {stats.selectedMatch}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Playback</dt>
-                  <dd>
-                    {formatPlaybackTime(currentTime)} /{' '}
-                    {formatPlaybackTime(playbackDurationMs)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Total Players</dt>
-                  <dd>{stats.totalPlayers}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Humans</dt>
-                  <dd>{stats.humanPlayers}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Bots</dt>
-                  <dd>{stats.botPlayers}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Movement Events</dt>
-                  <dd>{stats.movementEvents}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-500">Gameplay Events</dt>
-                  <dd>{stats.gameplayEvents}</dd>
-                </div>
-              </dl>
-            </section>
+          {visualizationMode === 'replay' && (
+            <EventFilters
+              eventTypes={presentEventTypes}
+              filters={eventTypeFilters}
+              onChange={setEventTypeFilters}
+            />
           )}
+          {matchSummary && <MatchSummary summary={matchSummary} />}
+          {visualizationMode === 'replay' && (
+            <>
+              <EventDetailsPanel
+                event={selectedEvent}
+                onClose={() => setSelectedEventId(null)}
+              />
+              <EventListPanel
+                events={filteredMatchEvents}
+                currentTime={currentTime}
+                selectedEventId={selectedEventId}
+                onEventSelect={handleEventSelect}
+              />
+            </>
+          )}
+          <Legend eventTypes={presentEventTypes} />
         </aside>
 
         <div className="flex min-h-[60vh] flex-1 flex-col gap-4">
@@ -383,6 +396,8 @@ export default function ExplorerPage() {
                     <EventMarkers
                       markers={gameplayMarkers}
                       showGameplayEvents={layers.showGameplayEvents}
+                      selectedEventId={selectedEventId}
+                      onMarkerClick={handleEventClickById}
                     />
                   </>
                 ) : (
@@ -400,6 +415,11 @@ export default function ExplorerPage() {
             onToggle={toggle}
             onSeek={seek}
             onSpeedChange={setSpeed}
+            timelineEvents={
+              visualizationMode === 'replay' ? filteredMatchEvents : []
+            }
+            selectedEventId={selectedEventId}
+            onTimelineEventClick={handleEventClickById}
           />
         </div>
       </div>
