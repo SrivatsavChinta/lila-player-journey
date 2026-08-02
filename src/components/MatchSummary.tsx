@@ -11,6 +11,13 @@ export default function MatchSummary({ summary }: MatchSummaryProps) {
     ([left], [right]) => compareEventDisplayLabels(left, right),
   )
 
+  const hasBotInteractionEvents =
+    (summary.eventCountsByType.BotKill ?? 0) > 0 ||
+    (summary.eventCountsByType.BotKilled ?? 0) > 0
+
+  const showBotInteractionNote =
+    summary.botCount === 0 && hasBotInteractionEvents
+
   return (
     <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
       <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-400">
@@ -22,9 +29,18 @@ export default function MatchSummary({ summary }: MatchSummaryProps) {
           <dd>
             {summary.playerCount}{' '}
             <span className="text-slate-500">
-              ({summary.humanCount} human, {summary.botCount} bot)
+              ({summary.humanCount} Human, {summary.botCount} Bots)
             </span>
           </dd>
+          {showBotInteractionNote && (
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Bot interactions detected.
+              <br />
+              Bots are represented as gameplay events.
+              <br />
+              No bot movement is available.
+            </p>
+          )}
         </div>
         <div>
           <dt className="text-slate-500">Match Duration</dt>
