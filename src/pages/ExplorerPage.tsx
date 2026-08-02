@@ -310,7 +310,7 @@ export default function ExplorerPage() {
 
   return (
     <main className="flex min-h-screen flex-col bg-slate-950 p-4 text-slate-100 lg:p-6">
-      <div className="flex flex-1 flex-col gap-4 xl:flex-row">
+      <div className="flex flex-1 flex-col gap-4 xl:flex-row xl:items-start">
         <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-72">
           <ControlPanel
             maps={availableMaps}
@@ -354,10 +354,10 @@ export default function ExplorerPage() {
           <Legend eventTypes={presentEventTypes} />
         </aside>
 
-        <div className="flex min-h-[60vh] flex-1 flex-col gap-4">
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 p-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="w-full rounded-lg border border-slate-800 bg-slate-900 p-4">
             {matchLoading || !match || !mapConfig ? (
-              <p className="text-slate-400">Loading match...</p>
+              <p className="py-8 text-center text-slate-400">Loading match...</p>
             ) : (
               <MapCanvas minimapPath={mapConfig.minimapPath}>
                 {visualizationMode === 'replay' ? (
