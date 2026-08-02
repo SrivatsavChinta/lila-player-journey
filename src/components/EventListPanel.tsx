@@ -1,3 +1,4 @@
+import { getEventDisplayLabel } from '../constants/eventLabels'
 import type { MatchGameplayEvent } from '../types/eventAnalytics'
 import { formatPlaybackTime } from '../utils/matchTimeline'
 import EventTypeIcon from './EventTypeIcon'
@@ -51,7 +52,7 @@ export default function EventListPanel({
                 <span className="shrink-0 font-mono text-xs text-slate-400">
                   {formatPlaybackTime(event.playbackTimeMs)}
                 </span>
-                <span className="truncate">{event.eventType}</span>
+                <span className="truncate">{getEventDisplayLabel(event.eventType)}</span>
                 <span className="ml-auto truncate font-mono text-xs text-slate-500">
                   {event.playerId}
                 </span>

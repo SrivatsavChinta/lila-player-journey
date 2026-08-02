@@ -1,3 +1,4 @@
+import { getEventDisplayLabel } from '../constants/eventLabels'
 import EventTypeIcon from './EventTypeIcon'
 
 interface EventTimelineMarkersProps {
@@ -30,7 +31,7 @@ export default function EventTimelineMarkers({
           <button
             key={event.id}
             type="button"
-            title={event.eventType}
+            title={getEventDisplayLabel(event.eventType)}
             onClick={() => onEventClick(event.id)}
             className={`absolute bottom-0 flex -translate-x-1/2 items-center justify-center transition-transform focus:outline-none focus-visible:ring-1 focus-visible:ring-blue-400 ${
               isSelected ? 'scale-125' : 'hover:scale-110'

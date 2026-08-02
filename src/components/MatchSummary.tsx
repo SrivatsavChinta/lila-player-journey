@@ -1,3 +1,4 @@
+import { compareEventDisplayLabels, getEventDisplayLabel } from '../constants/eventLabels'
 import type { MatchSummaryData } from '../types/eventAnalytics'
 import { formatPlaybackTime } from '../utils/matchTimeline'
 
@@ -7,7 +8,7 @@ interface MatchSummaryProps {
 
 export default function MatchSummary({ summary }: MatchSummaryProps) {
   const sortedEventTypes = Object.entries(summary.eventCountsByType).sort(
-    ([left], [right]) => left.localeCompare(right),
+    ([left], [right]) => compareEventDisplayLabels(left, right),
   )
 
   return (
@@ -47,7 +48,7 @@ export default function MatchSummary({ summary }: MatchSummaryProps) {
                     key={eventType}
                     className="flex justify-between text-slate-300"
                   >
-                    <span>{eventType}</span>
+                    <span>{getEventDisplayLabel(eventType)}</span>
                     <span className="font-mono text-slate-400">{count}</span>
                   </li>
                 ))}

@@ -171,6 +171,17 @@ export default function ExplorerPage() {
     [matchEvents],
   )
 
+  const legendContext = useMemo(() => {
+    if (!match) {
+      return { showHumanPath: false, showBotPath: false }
+    }
+
+    return {
+      showHumanPath: match.players.some((player) => player.type === 'human'),
+      showBotPath: match.players.some((player) => player.type === 'bot'),
+    }
+  }, [match])
+
   useEffect(() => {
     setEventTypeFilters(createDefaultEventTypeFilters(presentEventTypes))
     setSelectedEventId(null)
@@ -351,7 +362,11 @@ export default function ExplorerPage() {
               />
             </>
           )}
-          <Legend eventTypes={presentEventTypes} />
+          <Legend
+            eventTypes={presentEventTypes}
+            showHumanPath={legendContext.showHumanPath}
+            showBotPath={legendContext.showBotPath}
+          />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
