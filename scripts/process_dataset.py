@@ -220,6 +220,19 @@ def generate_maps(map_stats: dict[str, Any]) -> list[dict[str, Any]]:
     return maps
 
 
+def generate_match_index(matches: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
+    """Build match-index.json from grouped in-memory match data."""
+    index: dict[str, list[str]] = defaultdict(list)
+
+    for match_id, match_data in matches.items():
+        index[match_data["map"]].append(match_id)
+
+    return {
+        map_id: sorted(match_ids)
+        for map_id, match_ids in sorted(index.items())
+    }
+
+
 def write_json(path: Path, data: Any) -> None:
     """Write pretty-printed JSON to disk."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -330,20 +343,24 @@ def main() -> None:
         map_events=map_events,
     )
     maps = generate_maps(map_stats)
+    match_index = generate_match_index(matches)
 
     print("Writing JSON...")
     prepare_output_dir()
     write_json(OUTPUT_DIR / "metadata.json", metadata)
     write_json(OUTPUT_DIR / "maps.json", maps)
+    write_json(OUTPUT_DIR / "match-index.json", match_index)
     match_file_count = write_match_files(matches)
 
     if not validate_output(metadata, matches, match_file_count):
         sys.exit(1)
 
-    print("\nProcessing Complete")
-    print(f"  metadata.json")
-    print(f"  maps.json")
-    print(f"  matches/ ({match_file_count} files)")
+    print("\nGenerated")
+    print("✓ metadata.json")
+    print("✓ maps.json")
+    print("✓ match-index.json")
+    print(f"✓ {match_file_count} match JSON files")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

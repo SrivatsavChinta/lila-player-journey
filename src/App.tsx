@@ -1,7 +1,7 @@
-import PlayerJourneyPage from './pages/PlayerJourneyPage'
+import ExplorerPage from './pages/ExplorerPage'
 
 function App() {
-  return <PlayerJourneyPage />
+  return <ExplorerPage />
 }
 
 export default App
