@@ -5,6 +5,7 @@ import EventFilters from '../components/EventFilters'
 import EventListPanel from '../components/EventListPanel'
 import EventMarkers from '../components/EventMarkers'
 import HeatmapLayer from '../components/HeatmapLayer'
+import HeatmapScaleOverlay from '../components/HeatmapScaleOverlay'
 import MapLegendOverlay from '../components/MapLegendOverlay'
 import MapCanvas from '../components/MapCanvas'
 import MatchSummary from '../components/MatchSummary'
@@ -18,12 +19,14 @@ import type { MatchData } from '../types/match'
 import type { MatchGameplayEvent } from '../types/eventAnalytics'
 import {
   DEFAULT_LAYER_VISIBILITY,
+  DEFAULT_HEATMAP_TYPE,
   type HeatmapScope,
+  type HeatmapType,
   type LayerVisibility,
   type VisualizationMode,
 } from '../types/explorer'
 import { worldToPixel } from '../utils/coordinateMapper'
-import { buildHeatmapGrid, collectHeatmapPoints } from '../utils/heatmap'
+import { buildHeatmapGrid, collectHeatmapPointsByType } from '../utils/heatmap'
 import {
   buildMatchSummary,
   collectMatchGameplayEvents,
@@ -47,6 +50,7 @@ export default function ExplorerPage() {
   const [visualizationMode, setVisualizationMode] =
     useState<VisualizationMode>('replay')
   const [heatmapScope, setHeatmapScope] = useState<HeatmapScope>('all')
+  const [heatmapType, setHeatmapType] = useState<HeatmapType>(DEFAULT_HEATMAP_TYPE)
   const [selectedHeatmapPlayerId, setSelectedHeatmapPlayerId] = useState('')
   const [match, setMatch] = useState<MatchData | null>(null)
   const [matchError, setMatchError] = useState<string | null>(null)
@@ -279,10 +283,11 @@ export default function ExplorerPage() {
 
     const playerId =
       heatmapScope === 'selected' ? selectedHeatmapPlayerId : null
-    const points = collectHeatmapPoints(
+    const points = collectHeatmapPointsByType(
       match,
       mapConfig,
       playerId,
+      heatmapType,
       currentTime,
     )
     return buildHeatmapGrid(points)
@@ -291,6 +296,7 @@ export default function ExplorerPage() {
     mapConfig,
     visualizationMode,
     heatmapScope,
+    heatmapType,
     selectedHeatmapPlayerId,
     currentTime,
   ])
@@ -336,6 +342,8 @@ export default function ExplorerPage() {
             onVisualizationModeChange={setVisualizationMode}
             heatmapScope={heatmapScope}
             onHeatmapScopeChange={setHeatmapScope}
+            heatmapType={heatmapType}
+            onHeatmapTypeChange={setHeatmapType}
             players={match?.players ?? []}
             selectedHeatmapPlayerId={selectedHeatmapPlayerId}
             onSelectedHeatmapPlayerChange={setSelectedHeatmapPlayerId}
@@ -356,11 +364,15 @@ export default function ExplorerPage() {
               <p className="py-8 text-center text-slate-400">Loading match...</p>
             ) : (
               <>
-                <MapLegendOverlay
-                  eventTypes={presentEventTypes}
-                  showHumanPath={legendContext.showHumanPath}
-                  showBotPath={legendContext.showBotPath}
-                />
+                {visualizationMode === 'replay' ? (
+                  <MapLegendOverlay
+                    eventTypes={presentEventTypes}
+                    showHumanPath={legendContext.showHumanPath}
+                    showBotPath={legendContext.showBotPath}
+                  />
+                ) : (
+                  <HeatmapScaleOverlay heatmapType={heatmapType} />
+                )}
                 <MapCanvas minimapPath={mapConfig.minimapPath}>
                 {visualizationMode === 'replay' ? (
                   <>

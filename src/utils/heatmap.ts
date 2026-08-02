@@ -1,8 +1,12 @@
 import { MINIMAP_SIZE, type MapConfig } from '../constants/maps'
+import type { HeatmapType } from '../types/explorer'
 import type { MatchData } from '../types/match'
 import { isInsideMinimap, worldToPixel } from './coordinateMapper'
 import { getMatchTimelineBounds, isEventVisibleAtTime } from './matchTimeline'
 import { getMovementEvents } from './playerJourney'
+
+const KILL_ZONE_EVENT_TYPES = new Set(['Kill', 'BotKill'])
+const DEATH_ZONE_EVENT_TYPES = new Set(['Killed', 'BotKilled', 'KilledByStorm'])
 
 /** Fixed grid resolution for density aggregation (64×64 cells on the 1024px map). */
 export const HEATMAP_GRID_SIZE = 64
@@ -107,6 +111,84 @@ export function collectHeatmapPoints(
   }
 
   return points
+}
+
+function collectGameplayHeatmapPoints(
+  match: MatchData,
+  mapConfig: MapConfig,
+  playerId: string | null,
+  eventTypes: Set<string>,
+  playbackEndTime?: number,
+): HeatmapPoint[] {
+  const players =
+    playerId === null
+      ? match.players
+      : match.players.filter((player) => player.userId === playerId)
+
+  const timelineStartMs =
+    playbackEndTime !== undefined
+      ? getMatchTimelineBounds(match).startMs
+      : undefined
+
+  const points: HeatmapPoint[] = []
+
+  for (const player of players) {
+    for (const event of player.events) {
+      if (!eventTypes.has(event.event)) {
+        continue
+      }
+
+      if (playbackEndTime !== undefined) {
+        if (
+          playbackEndTime <= 0 ||
+          !isEventVisibleAtTime(
+            event.timestamp,
+            timelineStartMs!,
+            playbackEndTime,
+          )
+        ) {
+          continue
+        }
+      }
+
+      const { pixelX, pixelY } = worldToPixel(event.x, event.z, mapConfig)
+      if (isInsideMinimap(pixelX, pixelY)) {
+        points.push({ pixelX, pixelY })
+      }
+    }
+  }
+
+  return points
+}
+
+/** Collect heatmap points for the selected analysis type. */
+export function collectHeatmapPointsByType(
+  match: MatchData,
+  mapConfig: MapConfig,
+  playerId: string | null,
+  heatmapType: HeatmapType,
+  playbackEndTime?: number,
+): HeatmapPoint[] {
+  switch (heatmapType) {
+    case 'traffic':
+      return collectHeatmapPoints(match, mapConfig, playerId, playbackEndTime)
+    case 'killZones':
+      return collectGameplayHeatmapPoints(
+        match,
+        mapConfig,
+        playerId,
+        KILL_ZONE_EVENT_TYPES,
+        playbackEndTime,
+      )
+    case 'deathZones':
+      return collectGameplayHeatmapPoints(
+        match,
+        mapConfig,
+        playerId,
+        DEATH_ZONE_EVENT_TYPES,
+        playbackEndTime,
+      )
+  }
 }
 
 /** Aggregate pixel points into a fixed-size density grid. */
