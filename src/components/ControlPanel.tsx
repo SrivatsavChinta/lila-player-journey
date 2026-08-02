@@ -14,6 +14,7 @@ interface ControlPanelProps {
   onMatchChange: (matchId: string) => void
   layers: LayerVisibility
   onLayersChange: (layers: LayerVisibility) => void
+  showBotLayers?: boolean
   visualizationMode: VisualizationMode
   onVisualizationModeChange: (mode: VisualizationMode) => void
   heatmapScope: HeatmapScope
@@ -34,6 +35,7 @@ export default function ControlPanel({
   onMatchChange,
   layers,
   onLayersChange,
+  showBotLayers = true,
   visualizationMode,
   onVisualizationModeChange,
   heatmapScope,
@@ -72,7 +74,11 @@ export default function ControlPanel({
           onSelectedPlayerChange={onSelectedHeatmapPlayerChange}
         />
         {visualizationMode === 'replay' && (
-          <LayerControls layers={layers} onChange={onLayersChange} />
+          <LayerControls
+            layers={layers}
+            onChange={onLayersChange}
+            showBotLayers={showBotLayers}
+          />
         )}
       </div>
     </section>

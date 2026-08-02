@@ -44,7 +44,6 @@ export interface LayerVisibility {
   showBotPaths: boolean
   showBotStartMarkers: boolean
   showBotEndMarkers: boolean
-  showGameplayEvents: boolean
 }
 
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
@@ -54,5 +53,4 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   showBotPaths: true,
   showBotStartMarkers: true,
   showBotEndMarkers: true,
-  showGameplayEvents: true,
 }

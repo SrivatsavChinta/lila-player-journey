@@ -189,7 +189,6 @@ export default function PlayerJourneyPage() {
             ))}
             <EventMarkers
               markers={gameplayMarkers}
-              showGameplayEvents
             />
           </MapCanvas>
         </div>

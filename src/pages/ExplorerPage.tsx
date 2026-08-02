@@ -338,6 +338,7 @@ export default function ExplorerPage() {
             onMatchChange={handleMatchChange}
             layers={layers}
             onLayersChange={setLayers}
+            showBotLayers={legendContext.showBotPath}
             visualizationMode={visualizationMode}
             onVisualizationModeChange={setVisualizationMode}
             heatmapScope={heatmapScope}
@@ -412,7 +413,6 @@ export default function ExplorerPage() {
                     })}
                     <EventMarkers
                       markers={gameplayMarkers}
-                      showGameplayEvents={layers.showGameplayEvents}
                       selectedEventId={selectedEventId}
                       onMarkerClick={handleEventClickById}
                     />

@@ -3,6 +3,7 @@ import type { LayerVisibility } from '../types/explorer'
 interface LayerControlsProps {
   layers: LayerVisibility
   onChange: (layers: LayerVisibility) => void
+  showBotLayers?: boolean
 }
 
 interface LayerToggleProps {
@@ -25,7 +26,11 @@ function LayerToggle({ label, checked, onChange }: LayerToggleProps) {
   )
 }
 
-export default function LayerControls({ layers, onChange }: LayerControlsProps) {
+export default function LayerControls({
+  layers,
+  onChange,
+  showBotLayers = true,
+}: LayerControlsProps) {
   const update = (key: keyof LayerVisibility, value: boolean) => {
     onChange({ ...layers, [key]: value })
   }
@@ -55,32 +60,26 @@ export default function LayerControls({ layers, onChange }: LayerControlsProps) 
         />
       </div>
 
-      <div className="space-y-2">
-        <p className="text-xs text-slate-500">Bot</p>
-        <LayerToggle
-          label="Bot Paths"
-          checked={layers.showBotPaths}
-          onChange={(value) => update('showBotPaths', value)}
-        />
-        <LayerToggle
-          label="Bot Start"
-          checked={layers.showBotStartMarkers}
-          onChange={(value) => update('showBotStartMarkers', value)}
-        />
-        <LayerToggle
-          label="Bot End"
-          checked={layers.showBotEndMarkers}
-          onChange={(value) => update('showBotEndMarkers', value)}
-        />
-      </div>
-
-      <div className="space-y-2 border-t border-slate-800 pt-3">
-        <LayerToggle
-          label="Gameplay Events"
-          checked={layers.showGameplayEvents}
-          onChange={(value) => update('showGameplayEvents', value)}
-        />
-      </div>
+      {showBotLayers && (
+        <div className="space-y-2">
+          <p className="text-xs text-slate-500">Bot</p>
+          <LayerToggle
+            label="Bot Paths"
+            checked={layers.showBotPaths}
+            onChange={(value) => update('showBotPaths', value)}
+          />
+          <LayerToggle
+            label="Bot Start"
+            checked={layers.showBotStartMarkers}
+            onChange={(value) => update('showBotStartMarkers', value)}
+          />
+          <LayerToggle
+            label="Bot End"
+            checked={layers.showBotEndMarkers}
+            onChange={(value) => update('showBotEndMarkers', value)}
+          />
+        </div>
+      )}
     </div>
   )
 }
