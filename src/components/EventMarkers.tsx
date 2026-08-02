@@ -11,11 +11,15 @@ export interface GameplayMarkerData {
 interface EventMarkersProps {
   markers: GameplayMarkerData[]
   showGameplayEvents: boolean
+  selectedEventId?: string | null
+  onMarkerClick?: (markerId: string) => void
 }
 
 export default function EventMarkers({
   markers,
   showGameplayEvents,
+  selectedEventId = null,
+  onMarkerClick,
 }: EventMarkersProps) {
   if (!showGameplayEvents) {
     return null
@@ -29,6 +33,10 @@ export default function EventMarkers({
           eventType={marker.eventType}
           x={marker.pixelX}
           y={marker.pixelY}
+          selected={marker.id === selectedEventId}
+          onClick={
+            onMarkerClick ? () => onMarkerClick(marker.id) : undefined
+          }
         />
       ))}
     </>
