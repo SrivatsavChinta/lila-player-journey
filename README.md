@@ -1,55 +1,224 @@
 # Lila Player Journey Explorer
 
-Visualization tool for exploring LILA BLACK player journey telemetry.
+An interactive analytics tool for exploring player movement and gameplay events across LILA BLACK matches. The Explorer loads preprocessed match telemetry, maps world coordinates onto calibrated minimaps, and supports animated replay and density heatmaps for individual matches.
+
+The application is deployed on [Vercel](https://vercel.com) as a static site. Match data and minimap assets are served from `public/` at build time — there is no backend API.
+
+---
+
+## Features
+
+### Replay
+
+- Animated timeline playback driven by `requestAnimationFrame`
+- Adjustable playback speed (0.5×, 1×, 2×, 4×)
+- Timeline seeking via slider and click-to-seek from events
+- Play / pause controls with elapsed time display
+- Human and bot path visualization with independent layer toggles
+- Start and end markers (circle for humans, square for bots)
+- Gameplay event markers on the map and timeline scrubber
+- Context-aware map legend showing only paths and event types present in the match
+
+### Heatmaps
+
+- **High Traffic** — movement density from `Position` / `BotPosition` events
+- **Kill Zones** — density from `Kill` and `BotKill` events
+- **Death Zones** — density from `Killed`, `BotKilled`, and `KilledByStorm` events
+- Animated heatmap playback tied to the shared timeline
+- **All Players** or **Selected Player** scope
+- Smoothed density visualization (64×64 grid, Gaussian smoothing, gradient colorization)
+
+### Gameplay Events
+
+Six gameplay event types are visualized on the map and in analytics panels:
+
+| Raw Event | Display Label |
+|-----------|---------------|
+| `Kill` | Player Kill |
+| `Killed` | Player Death |
+| `BotKill` | Bot Kill |
+| `BotKilled` | Killed by Bot |
+| `Loot` | Loot |
+| `KilledByStorm` | Storm Death |
+
+Additional capabilities:
+
+- Per-type event filters (replay mode)
+- Chronological event list with click-to-seek
+- Event details panel (type, timestamp, playback time, player, world coordinates)
+- Timeline markers aligned to event playback times
+
+### Match Analytics
+
+- Match summary sidebar with participant counts derived from `match.players`
+- Match duration from earliest to latest event timestamp
+- Movement event count and gameplay event count
+- Events by type breakdown
+
+### Coordinate Mapping
+
+World coordinates `(x, z)` from match telemetry are transformed to minimap pixel coordinates using per-map calibration metadata (`originX`, `originZ`, `scale`). Each minimap is 1024×1024 pixels. The `y` column (elevation) is excluded from 2D plotting.
+
+Map configurations are defined in `src/constants/maps.ts` and match the values documented in `player_data/README.md`.
+
+---
+
+## Screenshots
+
+### Replay
+
+<!-- Add screenshot -->
+
+### Heatmap
+
+<!-- Add screenshot -->
+
+### Timeline
+
+<!-- Add screenshot -->
+
+### Event Analytics
+
+<!-- Add screenshot -->
+
+### Coordinate Validation
+
+<!-- Add screenshot -->
+
+---
 
 ## Tech Stack
 
-- React + Vite + TypeScript + Tailwind CSS + React Konva
-- Python (pandas + pyarrow) for preprocessing
+| Layer | Technology |
+|-------|------------|
+| UI | React 19, TypeScript |
+| Build | Vite 6 |
+| Canvas | Konva, react-konva |
+| Styling | Tailwind CSS 4 |
+| Preprocessing | Python 3, pandas, pyarrow |
+
+---
 
 ## Project Structure
 
 ```
 lila-player-journey/
-├── player_data/          # Raw assignment dataset (do not modify)
+├── player_data/              # Raw assignment parquet dataset (read-only)
+│   ├── February_10/ … February_14/
+│   └── README.md             # Dataset schema and coordinate formulas
 ├── public/
-│   ├── data/             # Processed JSON consumed by the frontend
-│   └── minimaps/         # Minimap images
-├── scripts/              # Python preprocessing scripts
-└── src/                  # React application
+│   ├── data/                 # Processed JSON consumed by the frontend
+│   │   ├── metadata.json     # Aggregate dataset statistics
+│   │   ├── maps.json         # Per-map event and match counts
+│   │   ├── match-index.json  # Map → sorted match ID index
+│   │   └── matches/          # One JSON file per match (796 files)
+│   └── minimaps/             # 1024×1024 minimap images (3 maps)
+├── scripts/
+│   ├── explore_dataset.py    # Phase 2: dataset exploration and validation
+│   ├── process_dataset.py    # Phase 3: parquet → JSON preprocessing
+│   └── experiment_ts_seconds.py
+└── src/
+    ├── App.tsx               # Entry point — renders ExplorerPage
+    ├── main.tsx
+    ├── components/           # UI and Konva rendering components
+    ├── constants/            # Map configs, colors, event labels and icons
+    ├── hooks/                # usePlayback, useExplorerData
+    ├── pages/                # ExplorerPage, PlayerJourneyPage, CoordinateValidationPage
+    ├── types/                # Match, explorer, and analytics TypeScript types
+    └── utils/                # Coordinate mapping, heatmap, timeline, analytics
 ```
 
-## Preprocessing
+### Major folders
 
-Regenerate all frontend data with a single command:
+| Folder | Purpose |
+|--------|---------|
+| `player_data/` | Raw parquet files — one file per player per match. Not modified by the application. |
+| `public/data/` | Preprocessed match JSON and indexes generated by `scripts/process_dataset.py`. |
+| `public/minimaps/` | Top-down map images for AmbroseValley, GrandRift, and Lockdown. |
+| `scripts/` | Python preprocessing and dataset exploration tooling. |
+| `src/components/` | React UI components and Konva layers (paths, markers, heatmap). |
+| `src/utils/` | Pure functions for coordinate mapping, timeline logic, heatmap generation, and event analytics. |
+| `src/pages/` | Page-level layouts. `ExplorerPage` is the production application. |
 
-```bash
-python3 scripts/process_dataset.py
-```
+---
 
-This writes:
+## Running Locally
 
-```
-public/data/
-├── metadata.json
-├── maps.json
-├── match-index.json
-└── matches/
-    └── *.json
-```
-
-## Getting Started
+### Frontend
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Scripts
+Open the URL printed by Vite (typically `http://localhost:5173`).
 
-| Command             | Description              |
-| ------------------- | ------------------------ |
-| `python3 scripts/process_dataset.py` | Regenerate all JSON data |
-| `npm run dev`       | Start development server |
-| `npm run build`     | Production build         |
-| `npm run preview`   | Preview production build |
+```bash
+npm run build    # Type-check and produce dist/
+npm run preview  # Serve the production build locally
+```
+
+### Preprocessing
+
+Regenerate frontend data from the raw parquet dataset:
+
+```bash
+python3 scripts/process_dataset.py
+```
+
+Requires Python 3 with `pandas` and `pyarrow`. This writes `metadata.json`, `maps.json`, `match-index.json`, and one JSON file per match under `public/data/matches/`.
+
+To explore the raw dataset without writing files:
+
+```bash
+python3 scripts/explore_dataset.py
+```
+
+---
+
+## Deployment
+
+The application is deployed on **Vercel** as a Vite static site. The build command is `npm run build` and the output directory is `dist/`. Processed match JSON and minimap images in `public/` are included in the build artifact and fetched at runtime by the browser.
+
+To redeploy after regenerating data, rebuild locally and push, or configure Vercel to run `npm run build` on each push to the connected Git repository.
+
+---
+
+## Assignment Requirements
+
+The project was developed in three phases. The checklist below reflects what the current codebase implements.
+
+### Core requirements
+
+- [x] **Phase 2 — Dataset exploration** — `scripts/explore_dataset.py` profiles parquet files, validates counts against `player_data/README.md`, and reports event types, maps, and player statistics
+- [x] **Phase 3 — Preprocessing** — `scripts/process_dataset.py` converts 1,243 parquet files into 796 match JSON files grouped by `match_id`
+- [x] **Player classification** — UUID `user_id` → human; numeric `user_id` → bot
+- [x] **Timestamp handling** — parquet `ts` values reinterpreted as Unix epoch seconds and written as ISO 8601 timestamps
+- [x] **Match reconstruction** — multiple player files merged into a single match object with sorted events
+- [x] **Three maps supported** — AmbroseValley, GrandRift, Lockdown with calibrated coordinate metadata
+- [x] **World-to-minimap mapping** — UV normalization with Y-axis flip onto 1024×1024 pixels
+- [x] **Movement path visualization** — human `Position` and bot `BotPosition` events rendered as Konva paths
+- [x] **Gameplay event visualization** — Kill, Killed, BotKill, BotKilled, Loot, KilledByStorm as map markers
+- [x] **Minimap background** — map-specific image loaded per match
+- [x] **Coordinate validation** — `CoordinateValidationPage` plots position samples and reports in-bounds counts
+
+### Features beyond the assignment
+
+- [x] **Interactive Explorer** — browse all 796 matches across 3 maps via dropdown selectors
+- [x] **Replay mode** — animated playback with play/pause, seek, and speed control
+- [x] **Heatmap mode** — three analysis types (traffic, kill zones, death zones) with Gaussian-smoothed density rendering
+- [x] **Heatmap scope** — all players or a single selected player
+- [x] **Time-scrubbed heatmaps** — heatmap density respects current playback time
+- [x] **Layer controls** — independent toggles for human/bot paths and start/end markers
+- [x] **Event filtering** — per-type checkboxes in replay mode
+- [x] **Event list and details panels** — chronological list with click-to-seek and metadata display
+- [x] **Match summary sidebar** — participant counts, duration, and event statistics
+- [x] **Timeline event markers** — gameplay events shown on the scrubber
+- [x] **Context-aware legends** — replay legend and heatmap scale overlay adapt to match content and heatmap type
+- [x] **Viewport-aware map sizing** — square minimap scales to fit map and timeline on laptop screens
+
+---
+
+## Related Documentation
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for system design, data flow, rendering pipeline, and engineering decisions.
