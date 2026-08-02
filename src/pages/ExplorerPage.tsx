@@ -231,7 +231,12 @@ export default function ExplorerPage() {
 
     const playerId =
       heatmapScope === 'selected' ? selectedHeatmapPlayerId : null
-    const points = collectHeatmapPoints(match, mapConfig, playerId)
+    const points = collectHeatmapPoints(
+      match,
+      mapConfig,
+      playerId,
+      currentTime,
+    )
     return buildHeatmapGrid(points)
   }, [
     match,
@@ -239,6 +244,7 @@ export default function ExplorerPage() {
     visualizationMode,
     heatmapScope,
     selectedHeatmapPlayerId,
+    currentTime,
   ])
 
   if (loading) {
@@ -386,17 +392,15 @@ export default function ExplorerPage() {
             )}
           </div>
 
-          {visualizationMode === 'replay' && (
-            <TimelineControls
-              currentTime={currentTime}
-              duration={playbackDurationMs}
-              playing={playing}
-              playbackSpeed={playbackSpeed}
-              onToggle={toggle}
-              onSeek={seek}
-              onSpeedChange={setSpeed}
-            />
-          )}
+          <TimelineControls
+            currentTime={currentTime}
+            duration={playbackDurationMs}
+            playing={playing}
+            playbackSpeed={playbackSpeed}
+            onToggle={toggle}
+            onSeek={seek}
+            onSpeedChange={setSpeed}
+          />
         </div>
       </div>
     </main>

@@ -1,19 +1,20 @@
 import { MINIMAP_SIZE, type MapConfig } from '../constants/maps'
 import type { MatchData } from '../types/match'
 import { isInsideMinimap, worldToPixel } from './coordinateMapper'
+import { getMatchTimelineBounds, isEventVisibleAtTime } from './matchTimeline'
 import { getMovementEvents } from './playerJourney'
 
 /** Fixed grid resolution for density aggregation (64×64 cells on the 1024px map). */
 export const HEATMAP_GRID_SIZE = 64
 
 /** Gaussian sigma in grid-cell units for density smoothing. */
-export const HEATMAP_GAUSSIAN_SIGMA = 2.0
+export const HEATMAP_GAUSSIAN_SIGMA = 2.8
 
 /** Kernel radius derived from sigma (9×9 kernel). */
-export const HEATMAP_GAUSSIAN_RADIUS = 4
+export const HEATMAP_GAUSSIAN_RADIUS = 3
 
 /** Peak alpha for the hottest normalized cell (map stays visible underneath). */
-export const HEATMAP_MAX_OPACITY = 0.72
+export const HEATMAP_MAX_OPACITY = 0.6
 
 /** Perceptual gamma applied after linear normalization (sparse → blue, peaks → red). */
 export const HEATMAP_GAMMA = 0.45
@@ -58,16 +59,35 @@ export function collectHeatmapPoints(
   match: MatchData,
   mapConfig: MapConfig,
   playerId: string | null,
+  playbackEndTime?: number,
 ): HeatmapPoint[] {
   const players =
     playerId === null
       ? match.players
       : match.players.filter((player) => player.userId === playerId)
 
+  const timelineStartMs =
+    playbackEndTime !== undefined
+      ? getMatchTimelineBounds(match).startMs
+      : undefined
+
   const points: HeatmapPoint[] = []
 
   for (const player of players) {
     for (const event of getMovementEvents(player)) {
+      if (playbackEndTime !== undefined) {
+        if (
+          playbackEndTime <= 0 ||
+          !isEventVisibleAtTime(
+            event.timestamp,
+            timelineStartMs!,
+            playbackEndTime,
+          )
+        ) {
+          continue
+        }
+      }
+
       const { pixelX, pixelY } = worldToPixel(event.x, event.z, mapConfig)
       if (isInsideMinimap(pixelX, pixelY)) {
         points.push({ pixelX, pixelY })
