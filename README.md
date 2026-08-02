@@ -1,6 +1,6 @@
 # Lila Player Journey Explorer
 
-A web-based analytics tool built for the LILA Games Product Engineer assignment. The Explorer helps level designers visualize player movement, gameplay events, replay sessions, and spatial heatmaps using production gameplay telemetry from LILA BLACK.
+A web-based analytics tool built for the Level Design Engineer. The Explorer helps level designers visualize player movement, gameplay events, replay sessions, and spatial heatmaps using production gameplay telemetry from LILA BLACK.
 
 ## Live Demo
 
