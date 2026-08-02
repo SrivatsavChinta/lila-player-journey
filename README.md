@@ -1,14 +1,11 @@
 # Lila Player Journey Explorer
 
-Phase 1 project setup for the Lila Games Product Engineer assignment.
+Visualization tool for exploring LILA BLACK player journey telemetry.
 
 ## Tech Stack
 
-- React
-- Vite
-- TypeScript
-- Tailwind CSS
-- React Konva
+- React + Vite + TypeScript + Tailwind CSS + React Konva
+- Python (pandas + pyarrow) for preprocessing
 
 ## Project Structure
 
@@ -16,16 +13,29 @@ Phase 1 project setup for the Lila Games Product Engineer assignment.
 lila-player-journey/
 ├── player_data/          # Raw assignment dataset (do not modify)
 ├── public/
-│   ├── data/             # Processed JSON output (future phases)
-│   └── minimaps/         # Minimap assets for the app (future phases)
-├── scripts/              # Python preprocessing scripts (future phases)
-└── src/
-    ├── components/
-    ├── pages/
-    ├── hooks/
-    ├── utils/
-    ├── types/
-    └── assets/
+│   ├── data/             # Processed JSON consumed by the frontend
+│   └── minimaps/         # Minimap images
+├── scripts/              # Python preprocessing scripts
+└── src/                  # React application
+```
+
+## Preprocessing
+
+Regenerate all frontend data with a single command:
+
+```bash
+python3 scripts/process_dataset.py
+```
+
+This writes:
+
+```
+public/data/
+├── metadata.json
+├── maps.json
+├── match-index.json
+└── matches/
+    └── *.json
 ```
 
 ## Getting Started
@@ -37,12 +47,9 @@ npm run dev
 
 ## Scripts
 
-| Command         | Description              |
-| --------------- | ------------------------ |
-| `npm run dev`   | Start development server |
-| `npm run build` | Production build         |
-| `npm run preview` | Preview production build |
-
-## Phase 1 Status
-
-Project setup complete. Application features, preprocessing, and map rendering will be implemented in later phases.
+| Command             | Description              |
+| ------------------- | ------------------------ |
+| `python3 scripts/process_dataset.py` | Regenerate all JSON data |
+| `npm run dev`       | Start development server |
+| `npm run build`     | Production build         |
+| `npm run preview`   | Preview production build |

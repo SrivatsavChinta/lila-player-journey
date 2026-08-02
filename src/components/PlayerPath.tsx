@@ -6,6 +6,9 @@ interface PlayerPathProps {
   pathColor: string
   startColor: string
   endColor: string
+  showPath: boolean
+  showStartMarker: boolean
+  showEndMarker: boolean
 }
 
 export default function PlayerPath({
@@ -13,6 +16,9 @@ export default function PlayerPath({
   pathColor,
   startColor,
   endColor,
+  showPath,
+  showStartMarker,
+  showEndMarker,
 }: PlayerPathProps) {
   if (points.length === 0) {
     return null
@@ -24,30 +30,36 @@ export default function PlayerPath({
 
   return (
     <>
-      <Line
-        points={linePoints}
-        stroke={pathColor}
-        strokeWidth={2}
-        lineJoin="round"
-        lineCap="round"
-        opacity={0.85}
-      />
-      <Circle
-        x={start.pixelX}
-        y={start.pixelY}
-        radius={5}
-        fill={startColor}
-        stroke="#0f172a"
-        strokeWidth={1}
-      />
-      <Circle
-        x={end.pixelX}
-        y={end.pixelY}
-        radius={5}
-        fill={endColor}
-        stroke="#0f172a"
-        strokeWidth={1}
-      />
+      {showPath && (
+        <Line
+          points={linePoints}
+          stroke={pathColor}
+          strokeWidth={2}
+          lineJoin="round"
+          lineCap="round"
+          opacity={0.85}
+        />
+      )}
+      {showStartMarker && (
+        <Circle
+          x={start.pixelX}
+          y={start.pixelY}
+          radius={5}
+          fill={startColor}
+          stroke="#0f172a"
+          strokeWidth={1}
+        />
+      )}
+      {showEndMarker && (
+        <Circle
+          x={end.pixelX}
+          y={end.pixelY}
+          radius={5}
+          fill={endColor}
+          stroke="#0f172a"
+          strokeWidth={1}
+        />
+      )}
     </>
   )
 }

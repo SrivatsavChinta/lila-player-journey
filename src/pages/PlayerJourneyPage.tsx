@@ -179,9 +179,15 @@ export default function PlayerJourneyPage() {
                 }
                 startColor={JOURNEY_COLORS.startMarker}
                 endColor={JOURNEY_COLORS.endMarker}
+                showPath
+                showStartMarker
+                showEndMarker
               />
             ))}
-            <EventMarkers markers={gameplayMarkers} />
+            <EventMarkers
+              markers={gameplayMarkers}
+              showGameplayEvents
+            />
           </MapCanvas>
         </div>
 
