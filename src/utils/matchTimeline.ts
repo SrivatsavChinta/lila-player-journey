@@ -6,6 +6,42 @@ export interface MatchTimelineBounds {
   duration: number
 }
 
+/**
+ * Parse processed JSON timestamps into epoch milliseconds.
+ * Normalizes microsecond precision for reliable cross-browser parsing.
+ */
+export function parseEventTimestamp(timestamp: string): number {
+  const normalized = timestamp.replace(
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})\.(\d{3})\d*/,
+    '$1.$2',
+  )
+
+  const parsed = Date.parse(normalized)
+  if (!Number.isNaN(parsed)) {
+    return parsed
+  }
+
+  const match = timestamp.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$/,
+  )
+  if (!match) {
+    return NaN
+  }
+
+  const [, year, month, day, hour, minute, second, fraction = '0'] = match
+  const millisecond = Number(fraction.padEnd(3, '0').slice(0, 3))
+
+  return Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+    millisecond,
+  )
+}
+
 /** Compute match timeline from the earliest and latest event timestamps. */
 export function getMatchTimelineBounds(match: MatchData): MatchTimelineBounds {
   let startMs = Infinity
@@ -13,7 +49,10 @@ export function getMatchTimelineBounds(match: MatchData): MatchTimelineBounds {
 
   for (const player of match.players) {
     for (const event of player.events) {
-      const timestampMs = Date.parse(event.timestamp)
+      const timestampMs = parseEventTimestamp(event.timestamp)
+      if (Number.isNaN(timestampMs)) {
+        continue
+      }
       startMs = Math.min(startMs, timestampMs)
       endMs = Math.max(endMs, timestampMs)
     }
@@ -34,15 +73,52 @@ export function getMatchTimelineBounds(match: MatchData): MatchTimelineBounds {
 export function isEventVisibleAtTime(
   eventTimestamp: string,
   startMs: number,
-  currentTime: number,
+  currentTimeMs: number,
 ): boolean {
-  return Date.parse(eventTimestamp) - startMs <= currentTime
+  const eventMs = parseEventTimestamp(eventTimestamp)
+  if (Number.isNaN(eventMs)) {
+    return false
+  }
+  return eventMs - startMs <= currentTimeMs
 }
 
-/** Format milliseconds as MM:SS for timeline display. */
+/**
+ * Filter events for playback, always including the first event at time zero
+ * so spawn markers appear when the timeline is at the start.
+ */
+export function filterEventsForPlayback<T extends { timestamp: string }>(
+  events: T[],
+  startMs: number,
+  currentTimeMs: number,
+): T[] {
+  if (events.length === 0) {
+    return []
+  }
+
+  const visible = events.filter((event) =>
+    isEventVisibleAtTime(event.timestamp, startMs, currentTimeMs),
+  )
+
+  if (currentTimeMs <= 0) {
+    const first = events[0]
+    if (!visible.includes(first)) {
+      return [first, ...visible]
+    }
+  }
+
+  return visible
+}
+
+/** Format milliseconds as MM:SS (with fractional seconds when under one minute). */
 export function formatPlaybackTime(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000))
+  const safeMs = Math.max(0, ms)
+  const totalSeconds = safeMs / 1000
   const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  const remainingSeconds = totalSeconds - minutes * 60
+
+  if (minutes > 0) {
+    return `${String(minutes).padStart(2, '0')}:${String(Math.floor(remainingSeconds)).padStart(2, '0')}`
+  }
+
+  return `00:${remainingSeconds.toFixed(1).padStart(4, '0')}`
 }

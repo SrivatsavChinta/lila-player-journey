@@ -21,6 +21,7 @@ import {
   getGameplayEvents,
 } from '../utils/gameplayEvents'
 import {
+  filterEventsForPlayback,
   formatPlaybackTime,
   getMatchTimelineBounds,
   isEventVisibleAtTime,
@@ -54,7 +55,6 @@ export default function ExplorerPage() {
 
   const {
     currentTime,
-    duration,
     playing,
     playbackSpeed,
     toggle,
@@ -62,6 +62,8 @@ export default function ExplorerPage() {
     setSpeed,
     reset,
   } = usePlayback(timelineBounds.duration)
+
+  const playbackDurationMs = timelineBounds.duration
 
   const availableMaps = metadata?.maps ?? []
   const matchesForMap = matchIndex?.[selectedMap] ?? []
@@ -147,8 +149,10 @@ export default function ExplorerPage() {
 
     const journeys = match.players
       .map((player) => {
-        const movementEvents = getMovementEvents(player).filter((event) =>
-          isEventVisibleAtTime(event.timestamp, startMs, currentTime),
+        const movementEvents = filterEventsForPlayback(
+          getMovementEvents(player),
+          startMs,
+          currentTime,
         )
         const points = movementEvents.map((event) =>
           worldToPixel(event.x, event.z, mapConfig),
@@ -250,7 +254,7 @@ export default function ExplorerPage() {
                   <dt className="text-slate-500">Playback</dt>
                   <dd>
                     {formatPlaybackTime(currentTime)} /{' '}
-                    {formatPlaybackTime(duration)}
+                    {formatPlaybackTime(playbackDurationMs)}
                   </dd>
                 </div>
                 <div>
@@ -325,7 +329,7 @@ export default function ExplorerPage() {
 
           <TimelineControls
             currentTime={currentTime}
-            duration={duration}
+            duration={playbackDurationMs}
             playing={playing}
             playbackSpeed={playbackSpeed}
             onToggle={toggle}

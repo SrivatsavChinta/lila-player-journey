@@ -6,18 +6,23 @@ export type PlaybackSpeed = (typeof PLAYBACK_SPEEDS)[number]
 
 export { PLAYBACK_SPEEDS }
 
-export function usePlayback(duration: number) {
-  const [currentTime, setCurrentTime] = useState(0)
+export function usePlayback(durationMs: number) {
+  const [currentTimeMs, setCurrentTimeMs] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [playbackSpeed, setPlaybackSpeedState] = useState<PlaybackSpeed>(1)
 
   const lastFrameRef = useRef<number | null>(null)
   const rafRef = useRef<number | null>(null)
   const currentTimeRef = useRef(0)
+  const durationRef = useRef(durationMs)
 
   useEffect(() => {
-    currentTimeRef.current = currentTime
-  }, [currentTime])
+    durationRef.current = durationMs
+  }, [durationMs])
+
+  useEffect(() => {
+    currentTimeRef.current = currentTimeMs
+  }, [currentTimeMs])
 
   const pause = useCallback(() => {
     setPlaying(false)
@@ -27,22 +32,22 @@ export function usePlayback(duration: number) {
   const reset = useCallback(() => {
     setPlaying(false)
     lastFrameRef.current = null
-    setCurrentTime(0)
+    setCurrentTimeMs(0)
     currentTimeRef.current = 0
   }, [])
 
   const play = useCallback(() => {
-    if (duration <= 0) {
+    if (durationRef.current <= 0) {
       return
     }
 
-    if (currentTimeRef.current >= duration) {
-      setCurrentTime(0)
+    if (currentTimeRef.current >= durationRef.current) {
+      setCurrentTimeMs(0)
       currentTimeRef.current = 0
     }
 
     setPlaying(true)
-  }, [duration])
+  }, [])
 
   const toggle = useCallback(() => {
     if (playing) {
@@ -53,15 +58,15 @@ export function usePlayback(duration: number) {
   }, [playing, pause, play])
 
   const seek = useCallback(
-    (time: number) => {
-      const clamped = Math.max(0, Math.min(time, duration))
-      setCurrentTime(clamped)
+    (timeMs: number) => {
+      const clamped = Math.max(0, Math.min(timeMs, durationRef.current))
+      setCurrentTimeMs(clamped)
       currentTimeRef.current = clamped
-      if (clamped >= duration) {
+      if (clamped >= durationRef.current) {
         pause()
       }
     },
-    [duration, pause],
+    [pause],
   )
 
   const setSpeed = useCallback((speed: PlaybackSpeed) => {
@@ -69,7 +74,7 @@ export function usePlayback(duration: number) {
   }, [])
 
   useEffect(() => {
-    if (!playing || duration <= 0) {
+    if (!playing || durationMs <= 0) {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -83,14 +88,19 @@ export function usePlayback(duration: number) {
         lastFrameRef.current = now
       }
 
-      const deltaMs = (now - lastFrameRef.current) * playbackSpeed
+      const elapsedMs = now - lastFrameRef.current
       lastFrameRef.current = now
 
-      const next = Math.min(currentTimeRef.current + deltaMs, duration)
-      setCurrentTime(next)
+      const deltaMs = elapsedMs * playbackSpeed
+      const next = Math.min(
+        currentTimeRef.current + deltaMs,
+        durationRef.current,
+      )
+
+      setCurrentTimeMs(next)
       currentTimeRef.current = next
 
-      if (next >= duration) {
+      if (next >= durationRef.current) {
         pause()
         return
       }
@@ -107,19 +117,19 @@ export function usePlayback(duration: number) {
       }
       lastFrameRef.current = null
     }
-  }, [playing, duration, playbackSpeed, pause])
+  }, [playing, durationMs, playbackSpeed, pause])
 
   useEffect(() => {
-    setCurrentTime((time) => {
-      const clamped = Math.min(time, duration)
+    setCurrentTimeMs((time) => {
+      const clamped = Math.min(time, durationMs)
       currentTimeRef.current = clamped
       return clamped
     })
-  }, [duration])
+  }, [durationMs])
 
   return {
-    currentTime,
-    duration,
+    currentTime: currentTimeMs,
+    duration: durationMs,
     playing,
     playbackSpeed,
     play,
