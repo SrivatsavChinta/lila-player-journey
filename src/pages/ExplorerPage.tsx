@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import ControlPanel from '../components/ControlPanel'
 import EventMarkers from '../components/EventMarkers'
+import HeatmapLayer from '../components/HeatmapLayer'
 import Legend from '../components/Legend'
 import MapCanvas from '../components/MapCanvas'
 import PlayerPath from '../components/PlayerPath'
@@ -13,13 +14,16 @@ import { getMapConfig } from '../constants/maps'
 import type { MatchData } from '../types/match'
 import {
   DEFAULT_LAYER_VISIBILITY,
+  type HeatmapScope,
   type LayerVisibility,
+  type VisualizationMode,
 } from '../types/explorer'
 import { worldToPixel } from '../utils/coordinateMapper'
 import {
   countGameplayEvents,
   getGameplayEvents,
 } from '../utils/gameplayEvents'
+import { buildHeatmapGrid, collectHeatmapPoints } from '../utils/heatmap'
 import {
   filterEventsForPlayback,
   formatPlaybackTime,
@@ -44,6 +48,10 @@ export default function ExplorerPage() {
   const [selectedMap, setSelectedMap] = useState('')
   const [selectedMatchId, setSelectedMatchId] = useState('')
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYER_VISIBILITY)
+  const [visualizationMode, setVisualizationMode] =
+    useState<VisualizationMode>('replay')
+  const [heatmapScope, setHeatmapScope] = useState<HeatmapScope>('all')
+  const [selectedHeatmapPlayerId, setSelectedHeatmapPlayerId] = useState('')
   const [match, setMatch] = useState<MatchData | null>(null)
   const [matchError, setMatchError] = useState<string | null>(null)
   const [matchLoading, setMatchLoading] = useState(false)
@@ -122,6 +130,12 @@ export default function ExplorerPage() {
     reset()
   }, [selectedMatchId, selectedMap, reset])
 
+  useEffect(() => {
+    if (match?.players[0]) {
+      setSelectedHeatmapPlayerId(match.players[0].userId)
+    }
+  }, [match])
+
   const handleMapChange = (mapId: string) => {
     reset()
     setSelectedMap(mapId)
@@ -134,17 +148,42 @@ export default function ExplorerPage() {
     setSelectedMatchId(matchId)
   }
 
-  const { mapConfig, journeys, gameplayMarkers, stats } = useMemo(() => {
+  const mapConfig = useMemo(
+    () => (match && match.players.length > 0 ? getMapConfig(match.map) : null),
+    [match],
+  )
+
+  const stats = useMemo(() => {
     if (!match || match.players.length === 0) {
-      return {
-        mapConfig: null,
-        journeys: [],
-        gameplayMarkers: [],
-        stats: null,
-      }
+      return null
     }
 
-    const mapConfig = getMapConfig(match.map)
+    const movementEvents = match.players.flatMap(getMovementEvents)
+    const allGameplayEvents = match.players.flatMap(getGameplayEvents)
+    const gameplayCounts = countGameplayEvents(allGameplayEvents)
+
+    return {
+      selectedMap,
+      selectedMatch: match.matchId,
+      totalPlayers: match.players.length,
+      humanPlayers: match.players.filter((player) => player.type === 'human')
+        .length,
+      botPlayers: match.players.filter((player) => player.type === 'bot').length,
+      movementEvents: movementEvents.length,
+      gameplayEvents: gameplayCounts.total,
+    } satisfies DebugStats
+  }, [match, selectedMap])
+
+  const { journeys, gameplayMarkers } = useMemo(() => {
+    if (
+      !match ||
+      !mapConfig ||
+      match.players.length === 0 ||
+      visualizationMode !== 'replay'
+    ) {
+      return { journeys: [], gameplayMarkers: [] }
+    }
+
     const { startMs } = timelineBounds
 
     const journeys = match.players
@@ -160,10 +199,6 @@ export default function ExplorerPage() {
         return { player, points }
       })
       .filter((journey) => journey.points.length > 0)
-
-    const movementEvents = match.players.flatMap(getMovementEvents)
-    const allGameplayEvents = match.players.flatMap(getGameplayEvents)
-    const gameplayCounts = countGameplayEvents(allGameplayEvents)
 
     const gameplayMarkers = match.players.flatMap((player) =>
       getGameplayEvents(player)
@@ -181,19 +216,36 @@ export default function ExplorerPage() {
         }),
     )
 
-    const stats: DebugStats = {
-      selectedMap,
-      selectedMatch: match.matchId,
-      totalPlayers: match.players.length,
-      humanPlayers: match.players.filter((player) => player.type === 'human')
-        .length,
-      botPlayers: match.players.filter((player) => player.type === 'bot').length,
-      movementEvents: movementEvents.length,
-      gameplayEvents: gameplayCounts.total,
+    return { journeys, gameplayMarkers }
+  }, [match, mapConfig, timelineBounds, currentTime, visualizationMode])
+
+  const heatmapGrid = useMemo(() => {
+    if (
+      !match ||
+      !mapConfig ||
+      match.players.length === 0 ||
+      visualizationMode !== 'heatmap'
+    ) {
+      return null
     }
 
-    return { mapConfig, journeys, gameplayMarkers, stats }
-  }, [match, selectedMap, timelineBounds, currentTime])
+    const playerId =
+      heatmapScope === 'selected' ? selectedHeatmapPlayerId : null
+    const points = collectHeatmapPoints(
+      match,
+      mapConfig,
+      playerId,
+      currentTime,
+    )
+    return buildHeatmapGrid(points)
+  }, [
+    match,
+    mapConfig,
+    visualizationMode,
+    heatmapScope,
+    selectedHeatmapPlayerId,
+    currentTime,
+  ])
 
   if (loading) {
     return (
@@ -232,6 +284,13 @@ export default function ExplorerPage() {
             onMatchChange={handleMatchChange}
             layers={layers}
             onLayersChange={setLayers}
+            visualizationMode={visualizationMode}
+            onVisualizationModeChange={setVisualizationMode}
+            heatmapScope={heatmapScope}
+            onHeatmapScopeChange={setHeatmapScope}
+            players={match?.players ?? []}
+            selectedHeatmapPlayerId={selectedHeatmapPlayerId}
+            onSelectedHeatmapPlayerChange={setSelectedHeatmapPlayerId}
           />
           <Legend />
           {stats && (
@@ -288,41 +347,47 @@ export default function ExplorerPage() {
               <p className="text-slate-400">Loading match...</p>
             ) : (
               <MapCanvas minimapPath={mapConfig.minimapPath}>
-                {journeys.map((journey) => {
-                  const isHuman = journey.player.type === 'human'
-                  const showPath = isHuman
-                    ? layers.showHumanPaths
-                    : layers.showBotPaths
+                {visualizationMode === 'replay' ? (
+                  <>
+                    {journeys.map((journey) => {
+                      const isHuman = journey.player.type === 'human'
+                      const showPath = isHuman
+                        ? layers.showHumanPaths
+                        : layers.showBotPaths
 
-                  if (
-                    !showPath &&
-                    !layers.showStartMarkers &&
-                    !layers.showEndMarkers
-                  ) {
-                    return null
-                  }
-
-                  return (
-                    <PlayerPath
-                      key={journey.player.userId}
-                      points={journey.points}
-                      pathColor={
-                        isHuman
-                          ? JOURNEY_COLORS.humanPath
-                          : JOURNEY_COLORS.botPath
+                      if (
+                        !showPath &&
+                        !layers.showStartMarkers &&
+                        !layers.showEndMarkers
+                      ) {
+                        return null
                       }
-                      startColor={JOURNEY_COLORS.startMarker}
-                      endColor={JOURNEY_COLORS.endMarker}
-                      showPath={showPath}
-                      showStartMarker={layers.showStartMarkers}
-                      showEndMarker={layers.showEndMarkers}
+
+                      return (
+                        <PlayerPath
+                          key={journey.player.userId}
+                          points={journey.points}
+                          pathColor={
+                            isHuman
+                              ? JOURNEY_COLORS.humanPath
+                              : JOURNEY_COLORS.botPath
+                          }
+                          startColor={JOURNEY_COLORS.startMarker}
+                          endColor={JOURNEY_COLORS.endMarker}
+                          showPath={showPath}
+                          showStartMarker={layers.showStartMarkers}
+                          showEndMarker={layers.showEndMarkers}
+                        />
+                      )
+                    })}
+                    <EventMarkers
+                      markers={gameplayMarkers}
+                      showGameplayEvents={layers.showGameplayEvents}
                     />
-                  )
-                })}
-                <EventMarkers
-                  markers={gameplayMarkers}
-                  showGameplayEvents={layers.showGameplayEvents}
-                />
+                  </>
+                ) : (
+                  heatmapGrid && <HeatmapLayer grid={heatmapGrid} />
+                )}
               </MapCanvas>
             )}
           </div>

@@ -50,7 +50,7 @@ export default function PlayerPath({
           strokeWidth={1}
         />
       )}
-      {showEndMarker && (
+      {showEndMarker && points.length >= 2 && (
         <Circle
           x={end.pixelX}
           y={end.pixelY}

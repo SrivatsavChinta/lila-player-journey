@@ -19,6 +19,10 @@ export interface MapStats {
 
 export type MatchIndex = Record<string, string[]>
 
+export type VisualizationMode = 'replay' | 'heatmap'
+
+export type HeatmapScope = 'all' | 'selected'
+
 export interface LayerVisibility {
   showHumanPaths: boolean
   showBotPaths: boolean
