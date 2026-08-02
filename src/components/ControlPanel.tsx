@@ -1,7 +1,9 @@
 import LayerControls from './LayerControls'
 import MapSelector from './MapSelector'
 import MatchSelector from './MatchSelector'
-import type { LayerVisibility } from '../types/explorer'
+import VisualizationControls from './VisualizationControls'
+import type { HeatmapScope, LayerVisibility, VisualizationMode } from '../types/explorer'
+import type { MatchPlayer } from '../types/match'
 
 interface ControlPanelProps {
   maps: string[]
@@ -12,6 +14,13 @@ interface ControlPanelProps {
   onMatchChange: (matchId: string) => void
   layers: LayerVisibility
   onLayersChange: (layers: LayerVisibility) => void
+  visualizationMode: VisualizationMode
+  onVisualizationModeChange: (mode: VisualizationMode) => void
+  heatmapScope: HeatmapScope
+  onHeatmapScopeChange: (scope: HeatmapScope) => void
+  players: MatchPlayer[]
+  selectedHeatmapPlayerId: string
+  onSelectedHeatmapPlayerChange: (playerId: string) => void
 }
 
 export default function ControlPanel({
@@ -23,6 +32,13 @@ export default function ControlPanel({
   onMatchChange,
   layers,
   onLayersChange,
+  visualizationMode,
+  onVisualizationModeChange,
+  heatmapScope,
+  onHeatmapScopeChange,
+  players,
+  selectedHeatmapPlayerId,
+  onSelectedHeatmapPlayerChange,
 }: ControlPanelProps) {
   return (
     <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
@@ -40,7 +56,18 @@ export default function ControlPanel({
           selectedMatchId={selectedMatchId}
           onMatchChange={onMatchChange}
         />
-        <LayerControls layers={layers} onChange={onLayersChange} />
+        <VisualizationControls
+          mode={visualizationMode}
+          onModeChange={onVisualizationModeChange}
+          heatmapScope={heatmapScope}
+          onHeatmapScopeChange={onHeatmapScopeChange}
+          players={players}
+          selectedPlayerId={selectedHeatmapPlayerId}
+          onSelectedPlayerChange={onSelectedHeatmapPlayerChange}
+        />
+        {visualizationMode === 'replay' && (
+          <LayerControls layers={layers} onChange={onLayersChange} />
+        )}
       </div>
     </section>
   )
