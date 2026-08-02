@@ -1,5 +1,7 @@
-import { Circle, Line } from 'react-konva'
+import { Circle, Line, Rect } from 'react-konva'
 import type { PixelCoordinate } from '../utils/coordinateMapper'
+
+export type JourneyMarkerShape = 'circle' | 'square'
 
 interface PlayerPathProps {
   points: PixelCoordinate[]
@@ -9,6 +11,47 @@ interface PlayerPathProps {
   showPath: boolean
   showStartMarker: boolean
   showEndMarker: boolean
+  markerShape?: JourneyMarkerShape
+}
+
+const MARKER_RADIUS = 5
+const MARKER_SIZE = MARKER_RADIUS * 2
+
+function JourneyMarker({
+  shape,
+  x,
+  y,
+  fill,
+}: {
+  shape: JourneyMarkerShape
+  x: number
+  y: number
+  fill: string
+}) {
+  if (shape === 'square') {
+    return (
+      <Rect
+        x={x - MARKER_RADIUS}
+        y={y - MARKER_RADIUS}
+        width={MARKER_SIZE}
+        height={MARKER_SIZE}
+        fill={fill}
+        stroke="#0f172a"
+        strokeWidth={1}
+      />
+    )
+  }
+
+  return (
+    <Circle
+      x={x}
+      y={y}
+      radius={MARKER_RADIUS}
+      fill={fill}
+      stroke="#0f172a"
+      strokeWidth={1}
+    />
+  )
 }
 
 export default function PlayerPath({
@@ -19,6 +62,7 @@ export default function PlayerPath({
   showPath,
   showStartMarker,
   showEndMarker,
+  markerShape = 'circle',
 }: PlayerPathProps) {
   if (points.length === 0) {
     return null
@@ -30,7 +74,7 @@ export default function PlayerPath({
 
   return (
     <>
-      {showPath && (
+      {showPath && points.length >= 2 && (
         <Line
           points={linePoints}
           stroke={pathColor}
@@ -41,23 +85,19 @@ export default function PlayerPath({
         />
       )}
       {showStartMarker && (
-        <Circle
+        <JourneyMarker
+          shape={markerShape}
           x={start.pixelX}
           y={start.pixelY}
-          radius={5}
           fill={startColor}
-          stroke="#0f172a"
-          strokeWidth={1}
         />
       )}
       {showEndMarker && points.length >= 2 && (
-        <Circle
+        <JourneyMarker
+          shape={markerShape}
           x={end.pixelX}
           y={end.pixelY}
-          radius={5}
           fill={endColor}
-          stroke="#0f172a"
-          strokeWidth={1}
         />
       )}
     </>

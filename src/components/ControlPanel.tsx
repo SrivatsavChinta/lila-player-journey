@@ -2,7 +2,7 @@ import LayerControls from './LayerControls'
 import MapSelector from './MapSelector'
 import MatchSelector from './MatchSelector'
 import VisualizationControls from './VisualizationControls'
-import type { HeatmapScope, LayerVisibility, VisualizationMode } from '../types/explorer'
+import type { HeatmapScope, HeatmapType, LayerVisibility, VisualizationMode } from '../types/explorer'
 import type { MatchPlayer } from '../types/match'
 
 interface ControlPanelProps {
@@ -14,10 +14,13 @@ interface ControlPanelProps {
   onMatchChange: (matchId: string) => void
   layers: LayerVisibility
   onLayersChange: (layers: LayerVisibility) => void
+  showBotLayers?: boolean
   visualizationMode: VisualizationMode
   onVisualizationModeChange: (mode: VisualizationMode) => void
   heatmapScope: HeatmapScope
   onHeatmapScopeChange: (scope: HeatmapScope) => void
+  heatmapType: HeatmapType
+  onHeatmapTypeChange: (type: HeatmapType) => void
   players: MatchPlayer[]
   selectedHeatmapPlayerId: string
   onSelectedHeatmapPlayerChange: (playerId: string) => void
@@ -32,10 +35,13 @@ export default function ControlPanel({
   onMatchChange,
   layers,
   onLayersChange,
+  showBotLayers = true,
   visualizationMode,
   onVisualizationModeChange,
   heatmapScope,
   onHeatmapScopeChange,
+  heatmapType,
+  onHeatmapTypeChange,
   players,
   selectedHeatmapPlayerId,
   onSelectedHeatmapPlayerChange,
@@ -61,12 +67,18 @@ export default function ControlPanel({
           onModeChange={onVisualizationModeChange}
           heatmapScope={heatmapScope}
           onHeatmapScopeChange={onHeatmapScopeChange}
+          heatmapType={heatmapType}
+          onHeatmapTypeChange={onHeatmapTypeChange}
           players={players}
           selectedPlayerId={selectedHeatmapPlayerId}
           onSelectedPlayerChange={onSelectedHeatmapPlayerChange}
         />
         {visualizationMode === 'replay' && (
-          <LayerControls layers={layers} onChange={onLayersChange} />
+          <LayerControls
+            layers={layers}
+            onChange={onLayersChange}
+            showBotLayers={showBotLayers}
+          />
         )}
       </div>
     </section>

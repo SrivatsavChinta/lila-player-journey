@@ -1,3 +1,4 @@
+import { getEventDisplayLabel } from '../constants/eventLabels'
 import type { MatchGameplayEvent } from '../types/eventAnalytics'
 import { formatPlaybackTime } from '../utils/matchTimeline'
 
@@ -31,7 +32,7 @@ export default function EventDetailsPanel({
       <dl className="space-y-2 text-sm">
         <div>
           <dt className="text-slate-500">Event Type</dt>
-          <dd>{event.eventType}</dd>
+          <dd>{getEventDisplayLabel(event.eventType)}</dd>
         </div>
         <div>
           <dt className="text-slate-500">Timestamp</dt>

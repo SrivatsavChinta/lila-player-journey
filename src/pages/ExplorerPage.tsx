@@ -5,7 +5,8 @@ import EventFilters from '../components/EventFilters'
 import EventListPanel from '../components/EventListPanel'
 import EventMarkers from '../components/EventMarkers'
 import HeatmapLayer from '../components/HeatmapLayer'
-import Legend from '../components/Legend'
+import HeatmapScaleOverlay from '../components/HeatmapScaleOverlay'
+import MapLegendOverlay from '../components/MapLegendOverlay'
 import MapCanvas from '../components/MapCanvas'
 import MatchSummary from '../components/MatchSummary'
 import PlayerPath from '../components/PlayerPath'
@@ -18,12 +19,14 @@ import type { MatchData } from '../types/match'
 import type { MatchGameplayEvent } from '../types/eventAnalytics'
 import {
   DEFAULT_LAYER_VISIBILITY,
+  DEFAULT_HEATMAP_TYPE,
   type HeatmapScope,
+  type HeatmapType,
   type LayerVisibility,
   type VisualizationMode,
 } from '../types/explorer'
 import { worldToPixel } from '../utils/coordinateMapper'
-import { buildHeatmapGrid, collectHeatmapPoints } from '../utils/heatmap'
+import { buildHeatmapGrid, collectHeatmapPointsByType } from '../utils/heatmap'
 import {
   buildMatchSummary,
   collectMatchGameplayEvents,
@@ -47,6 +50,7 @@ export default function ExplorerPage() {
   const [visualizationMode, setVisualizationMode] =
     useState<VisualizationMode>('replay')
   const [heatmapScope, setHeatmapScope] = useState<HeatmapScope>('all')
+  const [heatmapType, setHeatmapType] = useState<HeatmapType>(DEFAULT_HEATMAP_TYPE)
   const [selectedHeatmapPlayerId, setSelectedHeatmapPlayerId] = useState('')
   const [match, setMatch] = useState<MatchData | null>(null)
   const [matchError, setMatchError] = useState<string | null>(null)
@@ -171,6 +175,17 @@ export default function ExplorerPage() {
     [matchEvents],
   )
 
+  const legendContext = useMemo(() => {
+    if (!match) {
+      return { showHumanPath: false, showBotPath: false }
+    }
+
+    return {
+      showHumanPath: match.players.some((player) => player.type === 'human'),
+      showBotPath: match.players.some((player) => player.type === 'bot'),
+    }
+  }, [match])
+
   useEffect(() => {
     setEventTypeFilters(createDefaultEventTypeFilters(presentEventTypes))
     setSelectedEventId(null)
@@ -268,10 +283,11 @@ export default function ExplorerPage() {
 
     const playerId =
       heatmapScope === 'selected' ? selectedHeatmapPlayerId : null
-    const points = collectHeatmapPoints(
+    const points = collectHeatmapPointsByType(
       match,
       mapConfig,
       playerId,
+      heatmapType,
       currentTime,
     )
     return buildHeatmapGrid(points)
@@ -280,6 +296,7 @@ export default function ExplorerPage() {
     mapConfig,
     visualizationMode,
     heatmapScope,
+    heatmapType,
     selectedHeatmapPlayerId,
     currentTime,
   ])
@@ -310,7 +327,7 @@ export default function ExplorerPage() {
 
   return (
     <main className="flex min-h-screen flex-col bg-slate-950 p-4 text-slate-100 lg:p-6">
-      <div className="flex flex-1 flex-col gap-4 xl:flex-row">
+      <div className="flex flex-1 flex-col gap-4 xl:flex-row xl:items-start">
         <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-72">
           <ControlPanel
             maps={availableMaps}
@@ -321,10 +338,13 @@ export default function ExplorerPage() {
             onMatchChange={handleMatchChange}
             layers={layers}
             onLayersChange={setLayers}
+            showBotLayers={legendContext.showBotPath}
             visualizationMode={visualizationMode}
             onVisualizationModeChange={setVisualizationMode}
             heatmapScope={heatmapScope}
             onHeatmapScopeChange={setHeatmapScope}
+            heatmapType={heatmapType}
+            onHeatmapTypeChange={setHeatmapType}
             players={match?.players ?? []}
             selectedHeatmapPlayerId={selectedHeatmapPlayerId}
             onSelectedHeatmapPlayerChange={setSelectedHeatmapPlayerId}
@@ -337,29 +357,24 @@ export default function ExplorerPage() {
             />
           )}
           {matchSummary && <MatchSummary summary={matchSummary} />}
-          {visualizationMode === 'replay' && (
-            <>
-              <EventDetailsPanel
-                event={selectedEvent}
-                onClose={() => setSelectedEventId(null)}
-              />
-              <EventListPanel
-                events={filteredMatchEvents}
-                currentTime={currentTime}
-                selectedEventId={selectedEventId}
-                onEventSelect={handleEventSelect}
-              />
-            </>
-          )}
-          <Legend eventTypes={presentEventTypes} />
         </aside>
 
-        <div className="flex min-h-[60vh] flex-1 flex-col gap-4">
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 p-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="relative w-full rounded-lg border border-slate-800 bg-slate-900 p-4">
             {matchLoading || !match || !mapConfig ? (
-              <p className="text-slate-400">Loading match...</p>
+              <p className="py-8 text-center text-slate-400">Loading match...</p>
             ) : (
-              <MapCanvas minimapPath={mapConfig.minimapPath}>
+              <>
+                {visualizationMode === 'replay' ? (
+                  <MapLegendOverlay
+                    eventTypes={presentEventTypes}
+                    showHumanPath={legendContext.showHumanPath}
+                    showBotPath={legendContext.showBotPath}
+                  />
+                ) : (
+                  <HeatmapScaleOverlay heatmapType={heatmapType} />
+                )}
+                <MapCanvas minimapPath={mapConfig.minimapPath}>
                 {visualizationMode === 'replay' ? (
                   <>
                     {journeys.map((journey) => {
@@ -367,12 +382,14 @@ export default function ExplorerPage() {
                       const showPath = isHuman
                         ? layers.showHumanPaths
                         : layers.showBotPaths
+                      const showStartMarker = isHuman
+                        ? layers.showHumanStartMarkers
+                        : layers.showBotStartMarkers
+                      const showEndMarker = isHuman
+                        ? layers.showHumanEndMarkers
+                        : layers.showBotEndMarkers
 
-                      if (
-                        !showPath &&
-                        !layers.showStartMarkers &&
-                        !layers.showEndMarkers
-                      ) {
+                      if (!showPath && !showStartMarker && !showEndMarker) {
                         return null
                       }
 
@@ -388,14 +405,14 @@ export default function ExplorerPage() {
                           startColor={JOURNEY_COLORS.startMarker}
                           endColor={JOURNEY_COLORS.endMarker}
                           showPath={showPath}
-                          showStartMarker={layers.showStartMarkers}
-                          showEndMarker={layers.showEndMarkers}
+                          showStartMarker={showStartMarker}
+                          showEndMarker={showEndMarker}
+                          markerShape={isHuman ? 'circle' : 'square'}
                         />
                       )
                     })}
                     <EventMarkers
                       markers={gameplayMarkers}
-                      showGameplayEvents={layers.showGameplayEvents}
                       selectedEventId={selectedEventId}
                       onMarkerClick={handleEventClickById}
                     />
@@ -403,7 +420,8 @@ export default function ExplorerPage() {
                 ) : (
                   heatmapGrid && <HeatmapLayer grid={heatmapGrid} />
                 )}
-              </MapCanvas>
+                </MapCanvas>
+              </>
             )}
           </div>
 
@@ -421,6 +439,23 @@ export default function ExplorerPage() {
             selectedEventId={selectedEventId}
             onTimelineEventClick={handleEventClickById}
           />
+
+          {visualizationMode === 'replay' && (
+            <>
+              {selectedEvent && (
+                <EventDetailsPanel
+                  event={selectedEvent}
+                  onClose={() => setSelectedEventId(null)}
+                />
+              )}
+              <EventListPanel
+                events={filteredMatchEvents}
+                currentTime={currentTime}
+                selectedEventId={selectedEventId}
+                onEventSelect={handleEventSelect}
+              />
+            </>
+          )}
         </div>
       </div>
     </main>

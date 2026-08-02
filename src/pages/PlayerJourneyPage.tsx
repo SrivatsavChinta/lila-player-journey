@@ -182,11 +182,13 @@ export default function PlayerJourneyPage() {
                 showPath
                 showStartMarker
                 showEndMarker
+                markerShape={
+                  journey.player.type === 'human' ? 'circle' : 'square'
+                }
               />
             ))}
             <EventMarkers
               markers={gameplayMarkers}
-              showGameplayEvents
             />
           </MapCanvas>
         </div>

@@ -1,3 +1,4 @@
+import { compareEventDisplayLabels, getEventDisplayLabel } from '../constants/eventLabels'
 import type { MatchSummaryData } from '../types/eventAnalytics'
 import { formatPlaybackTime } from '../utils/matchTimeline'
 
@@ -7,8 +8,15 @@ interface MatchSummaryProps {
 
 export default function MatchSummary({ summary }: MatchSummaryProps) {
   const sortedEventTypes = Object.entries(summary.eventCountsByType).sort(
-    ([left], [right]) => left.localeCompare(right),
+    ([left], [right]) => compareEventDisplayLabels(left, right),
   )
+
+  const hasBotInteractionEvents =
+    (summary.eventCountsByType.BotKill ?? 0) > 0 ||
+    (summary.eventCountsByType.BotKilled ?? 0) > 0
+
+  const showBotInteractionNote =
+    summary.botCount === 0 && hasBotInteractionEvents
 
   return (
     <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
@@ -21,9 +29,18 @@ export default function MatchSummary({ summary }: MatchSummaryProps) {
           <dd>
             {summary.playerCount}{' '}
             <span className="text-slate-500">
-              ({summary.humanCount} human, {summary.botCount} bot)
+              ({summary.humanCount} Human, {summary.botCount} Bots)
             </span>
           </dd>
+          {showBotInteractionNote && (
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              Bot interactions detected.
+              <br />
+              Bots are represented as gameplay events.
+              <br />
+              No bot movement is available.
+            </p>
+          )}
         </div>
         <div>
           <dt className="text-slate-500">Match Duration</dt>
@@ -47,7 +64,7 @@ export default function MatchSummary({ summary }: MatchSummaryProps) {
                     key={eventType}
                     className="flex justify-between text-slate-300"
                   >
-                    <span>{eventType}</span>
+                    <span>{getEventDisplayLabel(eventType)}</span>
                     <span className="font-mono text-slate-400">{count}</span>
                   </li>
                 ))}

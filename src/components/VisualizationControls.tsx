@@ -1,11 +1,18 @@
 import type { MatchPlayer } from '../types/match'
-import type { HeatmapScope, VisualizationMode } from '../types/explorer'
+import {
+  HEATMAP_TYPE_OPTIONS,
+  type HeatmapScope,
+  type HeatmapType,
+  type VisualizationMode,
+} from '../types/explorer'
 
 interface VisualizationControlsProps {
   mode: VisualizationMode
   onModeChange: (mode: VisualizationMode) => void
   heatmapScope: HeatmapScope
   onHeatmapScopeChange: (scope: HeatmapScope) => void
+  heatmapType: HeatmapType
+  onHeatmapTypeChange: (type: HeatmapType) => void
   players: MatchPlayer[]
   selectedPlayerId: string
   onSelectedPlayerChange: (playerId: string) => void
@@ -35,11 +42,36 @@ function ModeButton({
   )
 }
 
+function HeatmapTypeOption({
+  label,
+  active,
+  onClick,
+}: {
+  label: string
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
+      <input
+        type="radio"
+        name="heatmap-type"
+        checked={active}
+        onChange={onClick}
+        className="h-4 w-4 border-slate-600 bg-slate-800 text-blue-500 focus:ring-blue-500 focus:ring-offset-slate-900"
+      />
+      {label}
+    </label>
+  )
+}
+
 export default function VisualizationControls({
   mode,
   onModeChange,
   heatmapScope,
   onHeatmapScopeChange,
+  heatmapType,
+  onHeatmapTypeChange,
   players,
   selectedPlayerId,
   onSelectedPlayerChange,
@@ -65,6 +97,22 @@ export default function VisualizationControls({
 
       {mode === 'heatmap' && (
         <div className="space-y-3 border-t border-slate-800 pt-3">
+          <div className="space-y-2">
+            <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
+              Heatmap Type
+            </span>
+            <div className="space-y-2">
+              {HEATMAP_TYPE_OPTIONS.map((option) => (
+                <HeatmapTypeOption
+                  key={option.value}
+                  label={option.label}
+                  active={heatmapType === option.value}
+                  onClick={() => onHeatmapTypeChange(option.value)}
+                />
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2">
             <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
               Heatmap Scope
@@ -101,11 +149,6 @@ export default function VisualizationControls({
               </select>
             </label>
           )}
-
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="inline-block h-3 w-8 rounded-sm bg-gradient-to-r from-blue-500/60 via-yellow-400/80 to-red-500/90" />
-            <span>Low → High density</span>
-          </div>
         </div>
       )}
     </div>
