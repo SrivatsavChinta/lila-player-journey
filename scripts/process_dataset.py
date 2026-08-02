@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import pyarrow as pa
 import pyarrow.parquet as pq
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -58,10 +59,22 @@ def discover_files(data_dir: Path) -> tuple[list[Path], int]:
     return files, len(day_folders)
 
 
+def raw_ts_seconds(table: pa.Table) -> list[int]:
+    """Extract ts column integers reinterpreted as Unix epoch seconds."""
+    values: list[int] = []
+    for chunk in table.column("ts").chunks:
+        values.extend(int(value) for value in chunk.cast(pa.int64()).to_pylist())
+    return values
+
+
 def load_parquet(path: Path) -> pd.DataFrame | None:
     """Load one parquet file, returning None if corrupted."""
     try:
-        return pq.read_table(path).to_pandas()
+        table = pq.read_table(path)
+        df = table.to_pandas()
+        # Parquet declares timestamp[ms], but values are Unix epoch seconds.
+        df["ts"] = pd.to_datetime(raw_ts_seconds(table), unit="s", utc=True)
+        return df
     except Exception as exc:  # noqa: BLE001
         print(f"  WARNING: Skipping {path.name}: {exc}")
         return None
