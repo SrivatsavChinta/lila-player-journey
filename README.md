@@ -2,7 +2,7 @@
 
 An interactive analytics tool for exploring player movement and gameplay events across LILA BLACK matches. The Explorer loads preprocessed match telemetry, maps world coordinates onto calibrated minimaps, and supports animated replay and density heatmaps for individual matches.
 
-The application is deployed on [Vercel](https://vercel.com) as a static site. Match data and minimap assets are served from `public/` at build time — there is no backend API.
+The application is deployed on [Vercel](https://lila-player-journey-ten.vercel.app/) as a static site. Match data and minimap assets are served from `public/` at build time — there is no backend API.
 
 ---
 

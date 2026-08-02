@@ -40,11 +40,17 @@ import {
   isEventVisibleAtTime,
 } from '../utils/matchTimeline'
 import { getMovementEvents } from '../utils/playerJourney'
+import {
+  filterMatchesByDate,
+  getAvailableDates,
+} from '../utils/matchDates'
 
 export default function ExplorerPage() {
-  const { metadata, matchIndex, loading, error: dataError } = useExplorerData()
+  const { metadata, matchIndex, matchDates, loading, error: dataError } =
+    useExplorerData()
 
   const [selectedMap, setSelectedMap] = useState('')
+  const [selectedDate, setSelectedDate] = useState('')
   const [selectedMatchId, setSelectedMatchId] = useState('')
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYER_VISIBILITY)
   const [visualizationMode, setVisualizationMode] =
@@ -80,8 +86,24 @@ export default function ExplorerPage() {
   const availableMaps = metadata?.maps ?? []
   const matchesForMap = matchIndex?.[selectedMap] ?? []
 
+  const availableDates = useMemo(() => {
+    if (!matchDates) {
+      return []
+    }
+
+    return getAvailableDates(matchesForMap, matchDates)
+  }, [matchesForMap, matchDates])
+
+  const filteredMatches = useMemo(() => {
+    if (!matchDates) {
+      return matchesForMap
+    }
+
+    return filterMatchesByDate(matchesForMap, matchDates, selectedDate)
+  }, [matchesForMap, matchDates, selectedDate])
+
   useEffect(() => {
-    if (!metadata || !matchIndex) {
+    if (!metadata || !matchIndex || !matchDates) {
       return
     }
 
@@ -90,9 +112,19 @@ export default function ExplorerPage() {
       return
     }
 
+    const mapMatches = matchIndex[initialMap] ?? []
+    const dates = getAvailableDates(mapMatches, matchDates)
+    const initialDate = dates[0] ?? ''
+    const initialMatches = filterMatchesByDate(
+      mapMatches,
+      matchDates,
+      initialDate,
+    )
+
     setSelectedMap(initialMap)
-    setSelectedMatchId(matchIndex[initialMap]?.[0] ?? '')
-  }, [metadata, matchIndex])
+    setSelectedDate(initialDate)
+    setSelectedMatchId(initialMatches[0] ?? '')
+  }, [metadata, matchIndex, matchDates])
 
   useEffect(() => {
     if (!selectedMatchId) {
@@ -133,7 +165,7 @@ export default function ExplorerPage() {
   useEffect(() => {
     reset()
     setSelectedEventId(null)
-  }, [selectedMatchId, selectedMap, reset])
+  }, [selectedMatchId, selectedMap, selectedDate, reset])
 
   useEffect(() => {
     if (match?.players[0]) {
@@ -144,8 +176,34 @@ export default function ExplorerPage() {
   const handleMapChange = (mapId: string) => {
     reset()
     setSelectedMap(mapId)
-    const firstMatch = matchIndex?.[mapId]?.[0] ?? ''
-    setSelectedMatchId(firstMatch)
+
+    if (!matchIndex || !matchDates) {
+      setSelectedDate('')
+      setSelectedMatchId('')
+      return
+    }
+
+    const mapMatches = matchIndex[mapId] ?? []
+    const dates = getAvailableDates(mapMatches, matchDates)
+    const nextDate = dates.includes(selectedDate) ? selectedDate : (dates[0] ?? '')
+    const nextMatches = filterMatchesByDate(mapMatches, matchDates, nextDate)
+
+    setSelectedDate(nextDate)
+    setSelectedMatchId(nextMatches[0] ?? '')
+  }
+
+  const handleDateChange = (date: string) => {
+    reset()
+    setSelectedDate(date)
+
+    if (!matchIndex || !matchDates) {
+      setSelectedMatchId('')
+      return
+    }
+
+    const mapMatches = matchIndex[selectedMap] ?? []
+    const nextMatches = filterMatchesByDate(mapMatches, matchDates, date)
+    setSelectedMatchId(nextMatches[0] ?? '')
   }
 
   const handleMatchChange = (matchId: string) => {
@@ -333,7 +391,10 @@ export default function ExplorerPage() {
             maps={availableMaps}
             selectedMap={selectedMap}
             onMapChange={handleMapChange}
-            matches={matchesForMap}
+            dates={availableDates}
+            selectedDate={selectedDate}
+            onDateChange={handleDateChange}
+            matches={filteredMatches}
             selectedMatchId={selectedMatchId}
             onMatchChange={handleMatchChange}
             layers={layers}

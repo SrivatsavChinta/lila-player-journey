@@ -246,6 +246,34 @@ def generate_match_index(matches: dict[str, dict[str, Any]]) -> dict[str, list[s
     }
 
 
+def get_match_calendar_date(match_data: dict[str, Any]) -> str | None:
+    """Extract YYYY-MM-DD from the earliest event timestamp in a match."""
+    earliest: str | None = None
+
+    for player in match_data["players"]:
+        for event in player["events"]:
+            timestamp = event["timestamp"]
+            if earliest is None or timestamp < earliest:
+                earliest = timestamp
+
+    if earliest is None:
+        return None
+
+    return earliest[:10]
+
+
+def generate_match_dates(matches: dict[str, dict[str, Any]]) -> dict[str, str]:
+    """Build match-dates.json keyed by match ID."""
+    dates: dict[str, str] = {}
+
+    for match_id, match_data in matches.items():
+        calendar_date = get_match_calendar_date(match_data)
+        if calendar_date:
+            dates[match_id] = calendar_date
+
+    return dates
+
+
 def write_json(path: Path, data: Any) -> None:
     """Write pretty-printed JSON to disk."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -357,12 +385,14 @@ def main() -> None:
     )
     maps = generate_maps(map_stats)
     match_index = generate_match_index(matches)
+    match_dates = generate_match_dates(matches)
 
     print("Writing JSON...")
     prepare_output_dir()
     write_json(OUTPUT_DIR / "metadata.json", metadata)
     write_json(OUTPUT_DIR / "maps.json", maps)
     write_json(OUTPUT_DIR / "match-index.json", match_index)
+    write_json(OUTPUT_DIR / "match-dates.json", match_dates)
     match_file_count = write_match_files(matches)
 
     if not validate_output(metadata, matches, match_file_count):
@@ -372,6 +402,7 @@ def main() -> None:
     print("✓ metadata.json")
     print("✓ maps.json")
     print("✓ match-index.json")
+    print("✓ match-dates.json")
     print(f"✓ {match_file_count} match JSON files")
     print("\nDone.")
 

@@ -4,9 +4,23 @@ Technical documentation for the Lila Player Journey Explorer.
 
 ---
 
+## Technology Choices
+
+| Technology | Why it was chosen |
+|------------|-------------------|
+| React + TypeScript | Component-based UI with strong type safety for match and event models |
+| Vite | Fast development server and lightweight production builds |
+| React Konva | Efficient rendering of player paths, event markers, and heatmap overlays on a canvas |
+| Tailwind CSS | Rapid development of a responsive analytics dashboard with consistent styling |
+| Python preprocessing | Converts parquet into lightweight static JSON, allowing the deployed application to remain entirely client-side |
+
+---
+
 ## System Overview
 
-The application is a client-side analytics dashboard. All match data is preprocessed offline and served as static JSON. The browser fetches match files on demand, transforms world coordinates to minimap pixels, and renders visualization layers with React Konva.
+The application is a client-side analytics dashboard. All match data is preprocessed offline and served as static JSON. The browser fetches index files and individual match files on demand, transforms world coordinates to minimap pixels, and renders visualization layers with React Konva.
+
+Parquet is converted before deployment rather than at runtime. The browser downloads only JSON — never raw parquet — which keeps the deployment fully static (Vercel), avoids a backend, and produces a smaller client bundle with faster initial loading. Match JSON is fetched lazily when a user selects a match.
 
 ```
 Parquet (player_data/)
@@ -24,7 +38,7 @@ Rendering (Konva via src/components/)
 Explorer UI (src/pages/ExplorerPage.tsx)
 ```
 
-There is no server-side runtime. Preprocessing runs once via Python; the deployed site reads JSON over HTTP.
+There is no server-side runtime. Preprocessing runs via `scripts/process_dataset.py`; the deployed site reads JSON over HTTP.
 
 ---
 
@@ -39,7 +53,8 @@ There is no server-side runtime. Preprocessing runs once via Python; the deploye
                                   ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                         public/data/ (JSON)                             │
-│   metadata.json · maps.json · match-index.json · matches/*.json         │
+│   metadata.json · maps.json · match-index.json · match-dates.json       │
+│   matches/*.json                                                        │
 └─────────────────────────────────┬───────────────────────────────────────┘
                                   │  fetch()
                                   ▼
@@ -77,7 +92,7 @@ There is no server-side runtime. Preprocessing runs once via Python; the deploye
 
 ### Match
 
-A match is the unit of analysis. One JSON file per match:
+A match is the unit of analysis — one JSON file per match, reconstructed during preprocessing by grouping parquet files that share the same `match_id`:
 
 ```typescript
 interface MatchData {
@@ -86,8 +101,6 @@ interface MatchData {
   players: MatchPlayer[]
 }
 ```
-
-Matches are reconstructed during preprocessing by grouping all parquet files that share the same `match_id`. Events within each player are sorted chronologically.
 
 ### Players
 
@@ -99,60 +112,24 @@ interface MatchPlayer {
 }
 ```
 
-Player type is determined at preprocessing time: UUID `user_id` values are humans; numeric IDs are bots. Participant counts in the Match Summary are computed exclusively from `match.players.length` and type filters on that array.
+Player type is determined at preprocessing time: UUID `user_id` values are humans; numeric IDs are bots.
 
-### Movement Events
+### Movement and Gameplay Events
 
-Movement events drive path rendering and traffic heatmaps:
+| Category | Events | Used for |
+|----------|--------|----------|
+| Movement | `Position`, `BotPosition` | Path rendering, traffic heatmaps |
+| Gameplay | `Kill`, `Killed`, `BotKill`, `BotKilled`, `Loot`, `KilledByStorm` | Map markers, kill/death heatmaps, analytics |
 
-| Player Type | Primary Event | Fallback |
-|-------------|---------------|----------|
-| Human | `Position` | — |
-| Bot | `BotPosition` | `Position` |
-
-Extracted by `getMovementEvents()` in `src/utils/playerJourney.ts`.
-
-### Gameplay Events
-
-Six event types are treated as gameplay events (excluding movement):
-
-`Kill`, `Killed`, `BotKill`, `BotKilled`, `Loot`, `KilledByStorm`
-
-Identified by `isGameplayEvent()` in `src/utils/gameplayEvents.ts`. Enriched into `MatchGameplayEvent` objects with playback time, pixel coordinates, and player metadata by `collectMatchGameplayEvents()`.
+Movement events are extracted by `getMovementEvents()` (`src/utils/playerJourney.ts`). Gameplay events are identified by `isGameplayEvent()` and enriched with playback time and pixel coordinates by `collectMatchGameplayEvents()`.
 
 ### Timeline
 
-Timeline bounds are derived from the earliest and latest event timestamp across all players:
-
-```typescript
-interface MatchTimelineBounds {
-  startMs: number   // epoch ms of first event
-  endMs: number     // epoch ms of last event
-  duration: number  // endMs - startMs
-}
-```
-
-Playback time is relative: `playbackTimeMs = eventTimestampMs - startMs`. The `usePlayback` hook manages `currentTime` in this relative coordinate space (0 to `duration`).
+Timeline bounds span the earliest to latest event timestamp across all players. Playback time is relative: `playbackTimeMs = eventTimestampMs - startMs`. The `usePlayback` hook manages `currentTime` from 0 to `duration`.
 
 ### Heatmap
 
-Heatmaps operate on collected pixel points, aggregated into a fixed grid:
-
-```typescript
-interface HeatmapGrid {
-  size: number        // 64 (HEATMAP_GRID_SIZE)
-  counts: Uint32Array // size × size density counts
-  maxCount: number    // peak cell count before smoothing
-}
-```
-
-Three heatmap types route to different event sources via `collectHeatmapPointsByType()`:
-
-| Type | Source Events |
-|------|---------------|
-| `traffic` | Movement events (`Position`, `BotPosition`) |
-| `killZones` | `Kill`, `BotKill` |
-| `deathZones` | `Killed`, `BotKilled`, `KilledByStorm` |
+Points are aggregated into a 64×64 density grid (`HeatmapGrid`), then smoothed and colorized. Three types route to different event sources via `collectHeatmapPointsByType()`: traffic (movement), kill zones (`Kill`, `BotKill`), death zones (`Killed`, `BotKilled`, `KilledByStorm`).
 
 ---
 
@@ -187,180 +164,39 @@ Both pages use the same `worldToPixel()` and `isInsideMinimap()` functions as th
 
 ---
 
-## Replay Engine
+## Visualization and Rendering
 
-Replay state is managed by `usePlayback(durationMs)`:
+All visualizations share a single pipeline through `MapCanvas`, which maintains a 1024×1024 logical coordinate system scaled to the container via `ResizeObserver`.
 
-| State | Description |
-|-------|-------------|
-| `currentTime` | Relative playback position in milliseconds (0 → duration) |
-| `playing` | Whether animation is active |
-| `playbackSpeed` | Multiplier: 0.5, 1, 2, or 4 |
+```
+Match JSON → worldToPixel() → mode-specific processing → Konva layers → UI overlays
+```
 
-Animation uses `requestAnimationFrame`. Each frame advances `currentTime` by `elapsedMs × playbackSpeed`. Playback pauses automatically at the end of the timeline.
+### Replay
 
-### Filtering
+`usePlayback` drives animation via `requestAnimationFrame` at speeds of 0.5×–4×. At each `currentTime`, `filterEventsForPlayback()` and `isEventVisibleAtTime()` determine visible movement and gameplay events. `PlayerPath` renders Konva line segments with start/end markers; `EventMarkers` renders clickable vector icons. Clicking a marker, timeline dot, or list entry calls `seek()` to keep all views synchronized.
 
-At each `currentTime`, visible data is computed in `ExplorerPage` via memoized selectors:
+### Heatmap
 
-- **Movement paths** — `filterEventsForPlayback()` returns events with `eventMs - startMs ≤ currentTime`. The first event is always included at time zero so spawn markers appear immediately.
-- **Gameplay markers** — `isEventVisibleAtTime()` applies the same cutoff.
-- **Event list** — filtered by type (`filterEventsByType()`) and highlighted at the current playback time.
+`collectHeatmapPointsByType()` gathers pixel coordinates filtered by player scope and playback time, then `buildHeatmapGrid()` bins them into a 64×64 grid. `renderHeatmapCanvas()` applies Gaussian smoothing (σ = 2.6), bilinear upsampling to 1024×1024, gamma correction (0.45), gradient colorization, and a 6px blur. The result is a single Konva `Image` via `HeatmapLayer`, memoized on grid changes.
 
-### Path rendering
+### UI overlays
 
-`PlayerPath` renders Konva `Line` segments from accumulated pixel coordinates. Start markers (green circle/square) and end markers (red circle/square) are placed at the first and last visible points. Layer visibility toggles control human/bot paths and markers independently.
+`MapLegendOverlay` (replay) and `HeatmapScaleOverlay` (heatmap) are glass-style HTML overlays in the map corner. `ExplorerPage` orchestrates all state — map/date/match selection, visualization mode, layer toggles, event filters, and memoized path/marker/heatmap computations.
 
-### Marker rendering
-
-`EventMarkers` renders clickable Konva shapes for each visible gameplay event. Icons use shared geometry definitions from `src/constants/eventIcons.ts`. Clicking a marker selects the event and seeks the timeline to its playback time.
-
-### Timeline synchronization
-
-`TimelineControls` binds the seek slider to `currentTime`. `EventTimelineMarkers` renders event dots along the scrubber track. Clicking an event in the list, on the map, or on the timeline all call `seek(event.playbackTimeMs)` to keep views synchronized.
+Key UI components: `ControlPanel` (map, date, match selectors), `TimelineControls`, `MatchSummary`, `EventListPanel`, `EventDetailsPanel`, `EventFilters`.
 
 ---
 
-## Heatmap Engine
+## Major Tradeoffs
 
-Heatmap generation is a multi-stage pipeline in `src/utils/heatmap.ts`.
-
-### 1. Point collection
-
-`collectHeatmapPointsByType()` gathers pixel coordinates:
-
-- Filters by player scope (`null` = all players, or a specific `userId`)
-- Filters by playback time when `currentTime` is provided (only events up to the current scrub position)
-- Discards out-of-bounds points via `isInsideMinimap()`
-
-### 2. Grid generation
-
-`buildHeatmapGrid()` bins points into a 64×64 grid over the 1024×1024 map. Each point increments its cell counter.
-
-### 3. Gaussian smoothing
-
-`gaussianSmoothGrid()` applies separable convolution with σ = 2.6 (9×9 kernel). Smoothing operates on the numeric grid, not on canvas pixels, producing continuous density fields from sparse point data.
-
-### 4. Density normalization
-
-The smoothed grid is upsampled to 1024×1024 via bilinear interpolation (`upsampleDensityField()`). Each pixel value is divided by the global maximum density to produce a linear [0, 1] range.
-
-### 5. Gamma correction
-
-`applyDisplayGamma()` raises normalized values to the power of 0.45 (`HEATMAP_GAMMA`), expanding mid-range values so low-density areas remain visible while peaks saturate toward red.
-
-### 6. Gradient mapping
-
-`intensityToRgba()` maps gamma-corrected intensity through 17 color stops from transparent blue through cyan, green, yellow, orange, to red. Peak opacity is capped at 0.6 (`HEATMAP_MAX_OPACITY`) so the minimap remains visible underneath.
-
-### 7. Canvas rendering
-
-`renderHeatmapCanvas()` executes the full pipeline:
-
-```
-grid counts → Gaussian smooth → upsample → grayscale canvas → blur (6px) → colorize
-```
-
-The resulting canvas is displayed as a Konva `Image` by `HeatmapLayer`, memoized on grid changes.
-
-### Scope and playback
-
-- **All Players** — `playerId = null`; points collected from every player in the match
-- **Selected Player** — `playerId` set to the chosen player's `userId`
-- **Animated playback** — `currentTime` passed as `playbackEndTime`; only events up to the scrub position contribute to density
-
----
-
-## Rendering Pipeline
-
-```
-Match JSON
-    ↓
-getMapConfig(map) → MapConfig
-    ↓
-worldToPixel(x, z, mapConfig) → pixel coordinates
-    ↓
-┌─────────────────────────────────┬──────────────────────────────────┐
-│ Replay mode                     │ Heatmap mode                     │
-│ filterEventsForPlayback()       │ collectHeatmapPointsByType()     │
-│ collectMatchGameplayEvents()    │ buildHeatmapGrid()               │
-│ PlayerPath + EventMarkers       │ renderHeatmapCanvas()            │
-└─────────────────────────────────┴──────────────────────────────────┘
-    ↓
-MapCanvas (Konva Stage at 1024 logical pixels, scaled to container)
-    ↓
-UI overlays (MapLegendOverlay / HeatmapScaleOverlay)
-```
-
-`MapCanvas` maintains a 1024×1024 logical coordinate system. A `ResizeObserver` scales the Konva stage to fit the container while preserving a 1:1 aspect ratio. On desktop layouts, the map area is height-constrained so the timeline remains visible without scrolling.
-
----
-
-## UI Architecture
-
-### ExplorerPage
-
-Central orchestrator. Manages selected map, match, visualization mode, layer visibility, heatmap settings, event filters, and selected event state. Computes memoized journey paths, gameplay markers, and heatmap grids from match data and playback state.
-
-### ControlPanel
-
-Composes `MapSelector`, `MatchSelector`, `VisualizationControls`, and `LayerControls`. Sidebar width is 370px on desktop.
-
-### MapCanvas
-
-Responsive Konva stage with minimap background image. Accepts child layers (paths, markers, heatmap).
-
-### TimelineControls
-
-Play/pause button, event timeline markers, seek slider, elapsed/total time display, and speed selector.
-
-### HeatmapLayer
-
-Memoized Konva `Image` from `renderHeatmapCanvas()`. Non-interactive (`listening={false}`).
-
-### MapLegendOverlay / HeatmapScaleOverlay
-
-Glass-style overlays in the top-right corner of the map. Replay mode shows path and event type legend (context-aware). Heatmap mode shows a compact gradient scale with a type-specific title.
-
-### MatchSummary
-
-Sidebar panel displaying participant counts, duration, movement/gameplay event totals, and per-type breakdown.
-
-### EventListPanel / EventDetailsPanel
-
-Chronological event list with selection highlighting and a detail view for the selected event. Replay mode only.
-
-### EventFilters
-
-Per-type checkbox filters for gameplay events. Replay mode only.
-
-### CoordinateValidationPage / PlayerJourneyPage
-
-Development pages for coordinate validation and static full-match visualization. Not mounted in `App.tsx`; swap the import manually to use them.
-
----
-
-## Design Decisions
-
-### Replay and heatmap share playback state
-
-Both visualization modes use the same `usePlayback` hook and `currentTime` value. This allows heatmaps to animate over time using the same timeline controls as replay, and lets users scrub to a specific moment to inspect density or paths at that point in the match.
-
-### Heatmaps are canvas-generated
-
-Density aggregation, smoothing, and colorization produce a raster image via the Canvas 2D API. This avoids rendering thousands of individual Konva shapes for heatmap cells and keeps the rendering cost bounded regardless of event count.
-
-### Gaussian smoothing is used
-
-Raw point data produces sparse, blocky 64×64 grids. Separable Gaussian convolution spreads density across neighboring cells, producing continuous heat regions that better represent movement patterns and event clusters. Additional bilinear upsampling and a 6px canvas blur further soften the final output.
-
-### Event markers remain vector-rendered
-
-Individual gameplay events are discrete, clickable objects. Konva vector shapes (plus, X, diamond, circle) provide sharp rendering at any zoom level and support click handlers for event selection and timeline seeking.
-
-### Player filtering happens before aggregation
-
-Heatmap point collection accepts an optional `playerId` and filters the player list before iterating events. This keeps aggregation logic simple and avoids collecting points that would immediately be discarded.
+| Decision | Benefit | Tradeoff |
+|----------|---------|----------|
+| **Offline preprocessing** — parquet converted to static JSON before deployment | Lightweight client, static hosting, faster loading, no backend required | New parquet data requires rerunning the preprocessing pipeline before redeployment |
+| **Shared playback timeline** — replay, timeline, event analytics, and heatmaps share one `usePlayback` state | All visualizations stay synchronized; new modes reuse the same playback engine | Replay and heatmaps cannot have independent playback timelines |
+| **Gaussian-smoothed heatmaps** — aggregate events into a density grid, then apply Gaussian smoothing | Smooth, readable hotspot visualizations without noticeable grid artifacts | Very fine-grained spatial precision is intentionally softened to improve readability |
+| **Canvas-rendered heatmaps** — density output is a single raster `Image` node | Rendering cost stays bounded regardless of event count | Heatmap cells are not individually interactive |
+| **Preserve dataset semantics** — bot participants and bot gameplay events treated as separate concepts | Explorer faithfully represents the source data without inventing missing movement | Matches with only bot gameplay events cannot display bot paths because no movement data exists |
 
 ---
 
@@ -382,41 +218,18 @@ During preprocessing, parquet `ts` values are stored as `timestamp[ms]` but cont
 
 ---
 
-## Performance Notes
+## Performance
 
-### Memoization
-
-`ExplorerPage` wraps expensive computations in `useMemo`:
-
-- Timeline bounds, gameplay events, filtered events, match summary
-- Journey paths and markers (replay mode)
-- Heatmap grid (heatmap mode)
-
-Dependencies include `currentTime`, so replay animation recomputes visible paths and markers each frame. Heatmap canvas regeneration occurs on time scrub, player scope change, or heatmap type change.
-
-### Replay updates
-
-Path and marker recomputation on each animation frame is acceptable because filtering operates on pre-parsed event arrays and coordinate conversion is lightweight. The Konva stage re-renders only changed shapes.
-
-### Heatmap generation
-
-The expensive step is `renderHeatmapCanvas()` — Gaussian convolution, 1024×1024 upsampling, blur, and colorization. This runs inside `useMemo` in `HeatmapLayer`, so it is skipped when the grid reference is unchanged.
-
-### Canvas rendering
-
-Heatmap output is a single Konva `Image` node. Map scaling is handled by the stage transform, not by regenerating the heatmap canvas on resize.
+`ExplorerPage` memoizes timeline bounds, gameplay events, journey paths, markers, and heatmap grids. Replay recomputes visible paths each animation frame; filtering pre-parsed arrays is lightweight. Heatmap canvas regeneration runs only when the grid reference changes (time scrub, scope change, or type change). Map resize reuses the existing heatmap canvas via stage scaling.
 
 ---
 
 ## Future Improvements
 
-Realistic extensions that build on the current architecture:
+- Multi-match analytics across selected matches
+- Cluster analysis of recurring path patterns
+- Export current map view as PNG
+- Comparative replay overlaying multiple matches
+- Live telemetry via streaming ingestion
 
-- **Multi-match analytics** — aggregate heatmaps or event statistics across selected matches
-- **Cluster analysis** — identify recurring path patterns or high-traffic corridors across a map
-- **Export images** — download current map view (replay frame or heatmap) as PNG
-- **Comparative replay** — overlay paths from multiple matches on the same map
-- **Path clustering** — group similar player routes for meta-analysis
-- **Live telemetry** — replace static JSON fetch with a streaming ingestion pipeline
-
-These are not current limitations — the Explorer is complete for single-match analysis of the preprocessed dataset.
+These extend the current single-match architecture; they are not required for the present scope.

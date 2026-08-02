@@ -1,3 +1,4 @@
+import DateSelector from './DateSelector'
 import LayerControls from './LayerControls'
 import MapSelector from './MapSelector'
 import MatchSelector from './MatchSelector'
@@ -9,6 +10,9 @@ interface ControlPanelProps {
   maps: string[]
   selectedMap: string
   onMapChange: (mapId: string) => void
+  dates: string[]
+  selectedDate: string
+  onDateChange: (date: string) => void
   matches: string[]
   selectedMatchId: string
   onMatchChange: (matchId: string) => void
@@ -30,6 +34,9 @@ export default function ControlPanel({
   maps,
   selectedMap,
   onMapChange,
+  dates,
+  selectedDate,
+  onDateChange,
   matches,
   selectedMatchId,
   onMatchChange,
@@ -56,6 +63,11 @@ export default function ControlPanel({
           maps={maps}
           selectedMap={selectedMap}
           onMapChange={onMapChange}
+        />
+        <DateSelector
+          dates={dates}
+          selectedDate={selectedDate}
+          onDateChange={onDateChange}
         />
         <MatchSelector
           matches={matches}
