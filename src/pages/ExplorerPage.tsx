@@ -5,7 +5,7 @@ import EventFilters from '../components/EventFilters'
 import EventListPanel from '../components/EventListPanel'
 import EventMarkers from '../components/EventMarkers'
 import HeatmapLayer from '../components/HeatmapLayer'
-import Legend from '../components/Legend'
+import MapLegendOverlay from '../components/MapLegendOverlay'
 import MapCanvas from '../components/MapCanvas'
 import MatchSummary from '../components/MatchSummary'
 import PlayerPath from '../components/PlayerPath'
@@ -348,33 +348,20 @@ export default function ExplorerPage() {
             />
           )}
           {matchSummary && <MatchSummary summary={matchSummary} />}
-          {visualizationMode === 'replay' && (
-            <>
-              <EventDetailsPanel
-                event={selectedEvent}
-                onClose={() => setSelectedEventId(null)}
-              />
-              <EventListPanel
-                events={filteredMatchEvents}
-                currentTime={currentTime}
-                selectedEventId={selectedEventId}
-                onEventSelect={handleEventSelect}
-              />
-            </>
-          )}
-          <Legend
-            eventTypes={presentEventTypes}
-            showHumanPath={legendContext.showHumanPath}
-            showBotPath={legendContext.showBotPath}
-          />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="w-full rounded-lg border border-slate-800 bg-slate-900 p-4">
+          <div className="relative w-full rounded-lg border border-slate-800 bg-slate-900 p-4">
             {matchLoading || !match || !mapConfig ? (
               <p className="py-8 text-center text-slate-400">Loading match...</p>
             ) : (
-              <MapCanvas minimapPath={mapConfig.minimapPath}>
+              <>
+                <MapLegendOverlay
+                  eventTypes={presentEventTypes}
+                  showHumanPath={legendContext.showHumanPath}
+                  showBotPath={legendContext.showBotPath}
+                />
+                <MapCanvas minimapPath={mapConfig.minimapPath}>
                 {visualizationMode === 'replay' ? (
                   <>
                     {journeys.map((journey) => {
@@ -421,7 +408,8 @@ export default function ExplorerPage() {
                 ) : (
                   heatmapGrid && <HeatmapLayer grid={heatmapGrid} />
                 )}
-              </MapCanvas>
+                </MapCanvas>
+              </>
             )}
           </div>
 
@@ -439,6 +427,23 @@ export default function ExplorerPage() {
             selectedEventId={selectedEventId}
             onTimelineEventClick={handleEventClickById}
           />
+
+          {visualizationMode === 'replay' && (
+            <>
+              {selectedEvent && (
+                <EventDetailsPanel
+                  event={selectedEvent}
+                  onClose={() => setSelectedEventId(null)}
+                />
+              )}
+              <EventListPanel
+                events={filteredMatchEvents}
+                currentTime={currentTime}
+                selectedEventId={selectedEventId}
+                onEventSelect={handleEventSelect}
+              />
+            </>
+          )}
         </div>
       </div>
     </main>
