@@ -18,7 +18,7 @@ export default function HeatmapScaleOverlay({
       ?.scaleTitle ?? '🔥 High Traffic'
 
   return (
-    <div className="pointer-events-none absolute top-3 right-3 z-10">
+    <div className="pointer-events-none absolute top-3 right-3 z-10 xl:hidden">
       <div className="pointer-events-auto w-[130px] rounded-lg border border-white/10 bg-slate-950/85 px-2 py-1.5 shadow-md backdrop-blur-sm">
         <p className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-slate-200">
           {title}
