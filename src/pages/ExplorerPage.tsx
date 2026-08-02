@@ -40,11 +40,17 @@ import {
   isEventVisibleAtTime,
 } from '../utils/matchTimeline'
 import { getMovementEvents } from '../utils/playerJourney'
+import {
+  filterMatchesByDate,
+  getAvailableDates,
+} from '../utils/matchDates'
 
 export default function ExplorerPage() {
-  const { metadata, matchIndex, loading, error: dataError } = useExplorerData()
+  const { metadata, matchIndex, matchDates, loading, error: dataError } =
+    useExplorerData()
 
   const [selectedMap, setSelectedMap] = useState('')
+  const [selectedDate, setSelectedDate] = useState('')
   const [selectedMatchId, setSelectedMatchId] = useState('')
   const [layers, setLayers] = useState<LayerVisibility>(DEFAULT_LAYER_VISIBILITY)
   const [visualizationMode, setVisualizationMode] =
@@ -80,8 +86,24 @@ export default function ExplorerPage() {
   const availableMaps = metadata?.maps ?? []
   const matchesForMap = matchIndex?.[selectedMap] ?? []
 
+  const availableDates = useMemo(() => {
+    if (!matchDates) {
+      return []
+    }
+
+    return getAvailableDates(matchesForMap, matchDates)
+  }, [matchesForMap, matchDates])
+
+  const filteredMatches = useMemo(() => {
+    if (!matchDates) {
+      return matchesForMap
+    }
+
+    return filterMatchesByDate(matchesForMap, matchDates, selectedDate)
+  }, [matchesForMap, matchDates, selectedDate])
+
   useEffect(() => {
-    if (!metadata || !matchIndex) {
+    if (!metadata || !matchIndex || !matchDates) {
       return
     }
 
@@ -90,9 +112,19 @@ export default function ExplorerPage() {
       return
     }
 
+    const mapMatches = matchIndex[initialMap] ?? []
+    const dates = getAvailableDates(mapMatches, matchDates)
+    const initialDate = dates[0] ?? ''
+    const initialMatches = filterMatchesByDate(
+      mapMatches,
+      matchDates,
+      initialDate,
+    )
+
     setSelectedMap(initialMap)
-    setSelectedMatchId(matchIndex[initialMap]?.[0] ?? '')
-  }, [metadata, matchIndex])
+    setSelectedDate(initialDate)
+    setSelectedMatchId(initialMatches[0] ?? '')
+  }, [metadata, matchIndex, matchDates])
 
   useEffect(() => {
     if (!selectedMatchId) {
@@ -133,7 +165,7 @@ export default function ExplorerPage() {
   useEffect(() => {
     reset()
     setSelectedEventId(null)
-  }, [selectedMatchId, selectedMap, reset])
+  }, [selectedMatchId, selectedMap, selectedDate, reset])
 
   useEffect(() => {
     if (match?.players[0]) {
@@ -144,8 +176,34 @@ export default function ExplorerPage() {
   const handleMapChange = (mapId: string) => {
     reset()
     setSelectedMap(mapId)
-    const firstMatch = matchIndex?.[mapId]?.[0] ?? ''
-    setSelectedMatchId(firstMatch)
+
+    if (!matchIndex || !matchDates) {
+      setSelectedDate('')
+      setSelectedMatchId('')
+      return
+    }
+
+    const mapMatches = matchIndex[mapId] ?? []
+    const dates = getAvailableDates(mapMatches, matchDates)
+    const nextDate = dates.includes(selectedDate) ? selectedDate : (dates[0] ?? '')
+    const nextMatches = filterMatchesByDate(mapMatches, matchDates, nextDate)
+
+    setSelectedDate(nextDate)
+    setSelectedMatchId(nextMatches[0] ?? '')
+  }
+
+  const handleDateChange = (date: string) => {
+    reset()
+    setSelectedDate(date)
+
+    if (!matchIndex || !matchDates) {
+      setSelectedMatchId('')
+      return
+    }
+
+    const mapMatches = matchIndex[selectedMap] ?? []
+    const nextMatches = filterMatchesByDate(mapMatches, matchDates, date)
+    setSelectedMatchId(nextMatches[0] ?? '')
   }
 
   const handleMatchChange = (matchId: string) => {
@@ -328,12 +386,15 @@ export default function ExplorerPage() {
   return (
     <main className="flex min-h-screen flex-col bg-slate-950 p-4 text-slate-100 lg:p-6">
       <div className="flex flex-1 flex-col gap-4 xl:flex-row xl:items-start">
-        <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-72">
+        <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-[370px]">
           <ControlPanel
             maps={availableMaps}
             selectedMap={selectedMap}
             onMapChange={handleMapChange}
-            matches={matchesForMap}
+            dates={availableDates}
+            selectedDate={selectedDate}
+            onDateChange={handleDateChange}
+            matches={filteredMatches}
             selectedMatchId={selectedMatchId}
             onMatchChange={handleMatchChange}
             layers={layers}
@@ -360,85 +421,87 @@ export default function ExplorerPage() {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <div className="relative w-full rounded-lg border border-slate-800 bg-slate-900 p-4">
-            {matchLoading || !match || !mapConfig ? (
-              <p className="py-8 text-center text-slate-400">Loading match...</p>
-            ) : (
-              <>
-                {visualizationMode === 'replay' ? (
-                  <MapLegendOverlay
-                    eventTypes={presentEventTypes}
-                    showHumanPath={legendContext.showHumanPath}
-                    showBotPath={legendContext.showBotPath}
-                  />
-                ) : (
-                  <HeatmapScaleOverlay heatmapType={heatmapType} />
-                )}
-                <MapCanvas minimapPath={mapConfig.minimapPath}>
-                {visualizationMode === 'replay' ? (
-                  <>
-                    {journeys.map((journey) => {
-                      const isHuman = journey.player.type === 'human'
-                      const showPath = isHuman
-                        ? layers.showHumanPaths
-                        : layers.showBotPaths
-                      const showStartMarker = isHuman
-                        ? layers.showHumanStartMarkers
-                        : layers.showBotStartMarkers
-                      const showEndMarker = isHuman
-                        ? layers.showHumanEndMarkers
-                        : layers.showBotEndMarkers
-
-                      if (!showPath && !showStartMarker && !showEndMarker) {
-                        return null
-                      }
-
-                      return (
-                        <PlayerPath
-                          key={journey.player.userId}
-                          points={journey.points}
-                          pathColor={
-                            isHuman
-                              ? JOURNEY_COLORS.humanPath
-                              : JOURNEY_COLORS.botPath
-                          }
-                          startColor={JOURNEY_COLORS.startMarker}
-                          endColor={JOURNEY_COLORS.endMarker}
-                          showPath={showPath}
-                          showStartMarker={showStartMarker}
-                          showEndMarker={showEndMarker}
-                          markerShape={isHuman ? 'circle' : 'square'}
-                        />
-                      )
-                    })}
-                    <EventMarkers
-                      markers={gameplayMarkers}
-                      selectedEventId={selectedEventId}
-                      onMarkerClick={handleEventClickById}
+          <div className="flex flex-col gap-4 xl:h-[calc(100vh-3rem)] xl:shrink-0">
+            <div className="relative flex min-h-0 w-full flex-1 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 p-4">
+              {matchLoading || !match || !mapConfig ? (
+                <p className="py-8 text-center text-slate-400">Loading match...</p>
+              ) : (
+                <>
+                  {visualizationMode === 'replay' ? (
+                    <MapLegendOverlay
+                      eventTypes={presentEventTypes}
+                      showHumanPath={legendContext.showHumanPath}
+                      showBotPath={legendContext.showBotPath}
                     />
-                  </>
-                ) : (
-                  heatmapGrid && <HeatmapLayer grid={heatmapGrid} />
-                )}
-                </MapCanvas>
-              </>
-            )}
-          </div>
+                  ) : (
+                    <HeatmapScaleOverlay heatmapType={heatmapType} />
+                  )}
+                  <MapCanvas minimapPath={mapConfig.minimapPath}>
+                  {visualizationMode === 'replay' ? (
+                    <>
+                      {journeys.map((journey) => {
+                        const isHuman = journey.player.type === 'human'
+                        const showPath = isHuman
+                          ? layers.showHumanPaths
+                          : layers.showBotPaths
+                        const showStartMarker = isHuman
+                          ? layers.showHumanStartMarkers
+                          : layers.showBotStartMarkers
+                        const showEndMarker = isHuman
+                          ? layers.showHumanEndMarkers
+                          : layers.showBotEndMarkers
 
-          <TimelineControls
-            currentTime={currentTime}
-            duration={playbackDurationMs}
-            playing={playing}
-            playbackSpeed={playbackSpeed}
-            onToggle={toggle}
-            onSeek={seek}
-            onSpeedChange={setSpeed}
-            timelineEvents={
-              visualizationMode === 'replay' ? filteredMatchEvents : []
-            }
-            selectedEventId={selectedEventId}
-            onTimelineEventClick={handleEventClickById}
-          />
+                        if (!showPath && !showStartMarker && !showEndMarker) {
+                          return null
+                        }
+
+                        return (
+                          <PlayerPath
+                            key={journey.player.userId}
+                            points={journey.points}
+                            pathColor={
+                              isHuman
+                                ? JOURNEY_COLORS.humanPath
+                                : JOURNEY_COLORS.botPath
+                            }
+                            startColor={JOURNEY_COLORS.startMarker}
+                            endColor={JOURNEY_COLORS.endMarker}
+                            showPath={showPath}
+                            showStartMarker={showStartMarker}
+                            showEndMarker={showEndMarker}
+                            markerShape={isHuman ? 'circle' : 'square'}
+                          />
+                        )
+                      })}
+                      <EventMarkers
+                        markers={gameplayMarkers}
+                        selectedEventId={selectedEventId}
+                        onMarkerClick={handleEventClickById}
+                      />
+                    </>
+                  ) : (
+                    heatmapGrid && <HeatmapLayer grid={heatmapGrid} />
+                  )}
+                  </MapCanvas>
+                </>
+              )}
+            </div>
+
+            <TimelineControls
+              currentTime={currentTime}
+              duration={playbackDurationMs}
+              playing={playing}
+              playbackSpeed={playbackSpeed}
+              onToggle={toggle}
+              onSeek={seek}
+              onSpeedChange={setSpeed}
+              timelineEvents={
+                visualizationMode === 'replay' ? filteredMatchEvents : []
+              }
+              selectedEventId={selectedEventId}
+              onTimelineEventClick={handleEventClickById}
+            />
+          </div>
 
           {visualizationMode === 'replay' && (
             <>

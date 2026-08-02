@@ -19,6 +19,9 @@ export interface MapStats {
 
 export type MatchIndex = Record<string, string[]>
 
+/** Calendar date (YYYY-MM-DD) keyed by match ID, from earliest event timestamp. */
+export type MatchDates = Record<string, string>
+
 export type VisualizationMode = 'replay' | 'heatmap'
 
 export type HeatmapScope = 'all' | 'selected'
