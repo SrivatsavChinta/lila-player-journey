@@ -4,15 +4,18 @@ import { formatPlaybackTime } from '../utils/matchTimeline'
 
 interface MatchSummaryProps {
   summary: MatchSummaryData
+  className?: string
 }
 
-export default function MatchSummary({ summary }: MatchSummaryProps) {
+export default function MatchSummary({ summary, className = '' }: MatchSummaryProps) {
   const sortedEventTypes = Object.entries(summary.eventCountsByType).sort(
     ([left], [right]) => compareEventDisplayLabels(left, right),
   )
 
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-900 p-4">
+    <section
+      className={`rounded-lg border border-slate-800 bg-slate-900 p-4 ${className}`.trim()}
+    >
       <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-400">
         Match Summary
       </h2>

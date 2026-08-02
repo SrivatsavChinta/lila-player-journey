@@ -6,7 +6,9 @@ import EventListPanel from '../components/EventListPanel'
 import EventMarkers from '../components/EventMarkers'
 import HeatmapLayer from '../components/HeatmapLayer'
 import HeatmapScaleOverlay from '../components/HeatmapScaleOverlay'
+import HeatmapScalePanel from '../components/HeatmapScalePanel'
 import MapLegendOverlay from '../components/MapLegendOverlay'
+import MapLegendPanel from '../components/MapLegendPanel'
 import MapCanvas from '../components/MapCanvas'
 import MatchSummary from '../components/MatchSummary'
 import PlayerPath from '../components/PlayerPath'
@@ -384,8 +386,9 @@ export default function ExplorerPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col bg-slate-950 p-4 text-slate-100 lg:p-6">
+    <main className="flex min-h-screen flex-col bg-slate-950 p-4 text-slate-100 md:p-6">
       <div className="flex flex-1 flex-col gap-4 xl:flex-row xl:items-start">
+        {/* Left column: controls only on desktop */}
         <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-[370px]">
           <ControlPanel
             maps={availableMaps}
@@ -417,9 +420,14 @@ export default function ExplorerPage() {
               onChange={setEventTypeFilters}
             />
           )}
-          {matchSummary && <MatchSummary summary={matchSummary} />}
+          {matchSummary && (
+            <div className="xl:hidden">
+              <MatchSummary summary={matchSummary} />
+            </div>
+          )}
         </aside>
 
+        {/* Center column: visualization */}
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex flex-col gap-4 xl:h-[calc(100vh-3rem)] xl:shrink-0">
             <div className="relative flex min-h-0 w-full flex-1 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 p-4">
@@ -427,15 +435,17 @@ export default function ExplorerPage() {
                 <p className="py-8 text-center text-slate-400">Loading match...</p>
               ) : (
                 <>
-                  {visualizationMode === 'replay' ? (
-                    <MapLegendOverlay
-                      eventTypes={presentEventTypes}
-                      showHumanPath={legendContext.showHumanPath}
-                      showBotPath={legendContext.showBotPath}
-                    />
-                  ) : (
-                    <HeatmapScaleOverlay heatmapType={heatmapType} />
-                  )}
+                  <div className="xl:hidden">
+                    {visualizationMode === 'replay' ? (
+                      <MapLegendOverlay
+                        eventTypes={presentEventTypes}
+                        showHumanPath={legendContext.showHumanPath}
+                        showBotPath={legendContext.showBotPath}
+                      />
+                    ) : (
+                      <HeatmapScaleOverlay heatmapType={heatmapType} />
+                    )}
+                  </div>
                   <MapCanvas minimapPath={mapConfig.minimapPath}>
                   {visualizationMode === 'replay' ? (
                     <>
@@ -520,6 +530,20 @@ export default function ExplorerPage() {
             </>
           )}
         </div>
+
+        {/* Right column: analytics (desktop only) */}
+        <aside className="hidden shrink-0 flex-col gap-4 xl:flex xl:w-[320px]">
+          {visualizationMode === 'replay' ? (
+            <MapLegendPanel
+              eventTypes={presentEventTypes}
+              showHumanPath={legendContext.showHumanPath}
+              showBotPath={legendContext.showBotPath}
+            />
+          ) : (
+            <HeatmapScalePanel heatmapType={heatmapType} />
+          )}
+          {matchSummary && <MatchSummary summary={matchSummary} />}
+        </aside>
       </div>
     </main>
   )
