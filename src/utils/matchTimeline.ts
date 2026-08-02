@@ -109,16 +109,11 @@ export function filterEventsForPlayback<T extends { timestamp: string }>(
   return visible
 }
 
-/** Format milliseconds as MM:SS (with fractional seconds when under one minute). */
+/** Format milliseconds as MM:SS for the entire replay timeline. */
 export function formatPlaybackTime(ms: number): string {
-  const safeMs = Math.max(0, ms)
-  const totalSeconds = safeMs / 1000
+  const totalSeconds = Math.floor(Math.max(0, ms) / 1000)
   const minutes = Math.floor(totalSeconds / 60)
-  const remainingSeconds = totalSeconds - minutes * 60
+  const seconds = totalSeconds % 60
 
-  if (minutes > 0) {
-    return `${String(minutes).padStart(2, '0')}:${String(Math.floor(remainingSeconds)).padStart(2, '0')}`
-  }
-
-  return `00:${remainingSeconds.toFixed(1).padStart(4, '0')}`
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }

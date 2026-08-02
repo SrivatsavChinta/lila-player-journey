@@ -42,7 +42,7 @@ export default function TimelineControls({
             type="range"
             min={0}
             max={duration}
-            step={1}
+            step="any"
             value={currentTime}
             disabled={duration <= 0}
             onChange={(event) => onSeek(Number(event.target.value))}
