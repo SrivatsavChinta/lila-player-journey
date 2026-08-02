@@ -31,35 +31,56 @@ export default function LayerControls({ layers, onChange }: LayerControlsProps) 
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500">
-        Layers
+        Replay Layers
       </h3>
-      <LayerToggle
-        label="Show Human Paths"
-        checked={layers.showHumanPaths}
-        onChange={(value) => update('showHumanPaths', value)}
-      />
-      <LayerToggle
-        label="Show Bot Paths"
-        checked={layers.showBotPaths}
-        onChange={(value) => update('showBotPaths', value)}
-      />
-      <LayerToggle
-        label="Show Start Markers"
-        checked={layers.showStartMarkers}
-        onChange={(value) => update('showStartMarkers', value)}
-      />
-      <LayerToggle
-        label="Show End Markers"
-        checked={layers.showEndMarkers}
-        onChange={(value) => update('showEndMarkers', value)}
-      />
-      <LayerToggle
-        label="Show Gameplay Events"
-        checked={layers.showGameplayEvents}
-        onChange={(value) => update('showGameplayEvents', value)}
-      />
+
+      <div className="space-y-2">
+        <p className="text-xs text-slate-500">Human</p>
+        <LayerToggle
+          label="Human Paths"
+          checked={layers.showHumanPaths}
+          onChange={(value) => update('showHumanPaths', value)}
+        />
+        <LayerToggle
+          label="Human Start"
+          checked={layers.showHumanStartMarkers}
+          onChange={(value) => update('showHumanStartMarkers', value)}
+        />
+        <LayerToggle
+          label="Human End"
+          checked={layers.showHumanEndMarkers}
+          onChange={(value) => update('showHumanEndMarkers', value)}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs text-slate-500">Bot</p>
+        <LayerToggle
+          label="Bot Paths"
+          checked={layers.showBotPaths}
+          onChange={(value) => update('showBotPaths', value)}
+        />
+        <LayerToggle
+          label="Bot Start"
+          checked={layers.showBotStartMarkers}
+          onChange={(value) => update('showBotStartMarkers', value)}
+        />
+        <LayerToggle
+          label="Bot End"
+          checked={layers.showBotEndMarkers}
+          onChange={(value) => update('showBotEndMarkers', value)}
+        />
+      </div>
+
+      <div className="space-y-2 border-t border-slate-800 pt-3">
+        <LayerToggle
+          label="Gameplay Events"
+          checked={layers.showGameplayEvents}
+          onChange={(value) => update('showGameplayEvents', value)}
+        />
+      </div>
     </div>
   )
 }

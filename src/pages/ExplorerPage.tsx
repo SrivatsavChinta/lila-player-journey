@@ -367,12 +367,14 @@ export default function ExplorerPage() {
                       const showPath = isHuman
                         ? layers.showHumanPaths
                         : layers.showBotPaths
+                      const showStartMarker = isHuman
+                        ? layers.showHumanStartMarkers
+                        : layers.showBotStartMarkers
+                      const showEndMarker = isHuman
+                        ? layers.showHumanEndMarkers
+                        : layers.showBotEndMarkers
 
-                      if (
-                        !showPath &&
-                        !layers.showStartMarkers &&
-                        !layers.showEndMarkers
-                      ) {
+                      if (!showPath && !showStartMarker && !showEndMarker) {
                         return null
                       }
 
@@ -388,8 +390,9 @@ export default function ExplorerPage() {
                           startColor={JOURNEY_COLORS.startMarker}
                           endColor={JOURNEY_COLORS.endMarker}
                           showPath={showPath}
-                          showStartMarker={layers.showStartMarkers}
-                          showEndMarker={layers.showEndMarkers}
+                          showStartMarker={showStartMarker}
+                          showEndMarker={showEndMarker}
+                          markerShape={isHuman ? 'circle' : 'square'}
                         />
                       )
                     })}

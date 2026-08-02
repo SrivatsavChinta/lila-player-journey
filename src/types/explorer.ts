@@ -25,16 +25,20 @@ export type HeatmapScope = 'all' | 'selected'
 
 export interface LayerVisibility {
   showHumanPaths: boolean
+  showHumanStartMarkers: boolean
+  showHumanEndMarkers: boolean
   showBotPaths: boolean
-  showStartMarkers: boolean
-  showEndMarkers: boolean
+  showBotStartMarkers: boolean
+  showBotEndMarkers: boolean
   showGameplayEvents: boolean
 }
 
 export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
   showHumanPaths: true,
+  showHumanStartMarkers: true,
+  showHumanEndMarkers: true,
   showBotPaths: true,
-  showStartMarkers: true,
-  showEndMarkers: true,
+  showBotStartMarkers: true,
+  showBotEndMarkers: true,
   showGameplayEvents: true,
 }
