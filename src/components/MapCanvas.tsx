@@ -23,13 +23,17 @@ export default function MapCanvas({ minimapPath, children }: MapCanvasProps) {
     if (!container) return
 
     const updateSize = () => {
-      const { width } = container.getBoundingClientRect()
+      const { width, height } = container.getBoundingClientRect()
       if (width <= 0) {
         return
       }
 
-      const scale = width / MINIMAP_SIZE
-      setStageSize(Math.floor(MINIMAP_SIZE * scale))
+      const size = height > 0 ? Math.min(width, height) : width
+      if (size <= 0) {
+        return
+      }
+
+      setStageSize(Math.floor(size))
     }
 
     updateSize()
@@ -41,7 +45,7 @@ export default function MapCanvas({ minimapPath, children }: MapCanvasProps) {
   const scale = stageSize / MINIMAP_SIZE
 
   return (
-    <div ref={containerRef} className="aspect-square w-full">
+    <div ref={containerRef} className="aspect-square max-h-full max-w-full w-full">
       <Stage width={stageSize} height={stageSize} scaleX={scale} scaleY={scale}>
         <Layer>
           {image && (
